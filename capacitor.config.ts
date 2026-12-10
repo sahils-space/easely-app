@@ -9,8 +9,9 @@ const config = {
   appName: appConfig.appName,
   webDir: "out",
   server: {
+    url: "https://easely-app.vercel.app",
     androidScheme: "https",
-    cleartext: true,
+    cleartext: false,
   },
   plugins: {
     SplashScreen: {
