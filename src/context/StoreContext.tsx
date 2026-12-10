@@ -1,0 +1,1198 @@
+"use client";
+
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { appConfig } from "@/config/appConfig";
+import {
+  getDefaultSnapshot,
+  loadAppliedCoupon,
+  loadCart,
+  loadStoreSnapshot,
+  saveAppliedCoupon,
+  saveCart,
+  saveStoreSnapshot,
+} from "@/services/storeService";
+import {
+  Address,
+  CartItem,
+  Category,
+  CategorySlug,
+  CommissionConfig,
+  Coupon,
+  CustomerProfile,
+  DeliveryZone,
+  HeroBanner,
+  Order,
+  OrderStatus,
+  PaymentMethod,
+  PayoutLedgerEntry,
+  Product,
+  ProductReport,
+  ReportReason,
+  Seller,
+  StoreSnapshot,
+} from "@/types/store";
+
+interface CartTotals {
+  itemCount: number;
+  mrpTotal: number;
+  subtotal: number;
+  productDiscount: number;
+  couponDiscount: number;
+  deliveryFee: number;
+  total: number;
+  freeDeliveryThreshold: number;
+  amountToFreeDelivery: number;
+  meetsMinOrder: boolean;
+}
+
+interface StoreContextValue {
+  isHydrated: boolean;
+  products: Product[];
+  visibleProducts: Product[];
+  categories: Category[];
+  zones: DeliveryZone[];
+  coupons: Coupon[];
+  banners: HeroBanner[];
+  orders: Order[];
+  sellers: Seller[];
+  commissionConfig: CommissionConfig;
+  payoutLedger: PayoutLedgerEntry[];
+  reports: ProductReport[];
+  customer: CustomerProfile;
+  selectedZone: DeliveryZone;
+  cart: CartItem[];
+  cartTotals: CartTotals;
+  appliedCoupon: Coupon | null;
+  isCartOpen: boolean;
+  isLocationModalOpen: boolean;
+  setCartOpen: (open: boolean) => void;
+  setLocationModalOpen: (open: boolean) => void;
+  selectZone: (zoneId: string) => void;
+  selectZoneByPincode: (pincode: string) => DeliveryZone | null;
+  getSellerById: (sellerId: string) => Seller | undefined;
+  getEffectiveCommissionPct: (sellerId: string, categorySlug: CategorySlug) => number;
+  addToCart: (productId: string, variantId: string, qty?: number) => void;
+  updateCartQty: (productId: string, variantId: string, qty: number) => void;
+  removeFromCart: (productId: string, variantId: string) => void;
+  clearCart: () => void;
+  applyCoupon: (code: string) => { ok: boolean; message: string };
+  removeCoupon: () => void;
+  toggleWishlist: (productId: string) => void;
+  recordRecentlyViewed: (productId: string) => void;
+  recordSearch: (query: string) => void;
+  loginCustomer: (name: string, phone: string, email: string) => void;
+  logoutCustomer: () => void;
+  addAddress: (address: Omit<Address, "id">) => Address;
+  placeOrder: (params: {
+    address: Address;
+    paymentMethod: PaymentMethod;
+    deliverySlot: string;
+  }) => Order;
+  submitReport: (params: {
+    productId: string;
+    reason: ReportReason;
+    notes: string;
+    reporterName?: string;
+  }) => ProductReport | null;
+  // Seller & Super Admin actions
+  buySellerHubAndApply: (params: {
+    storeName: string;
+    ownerName: string;
+    phone: string;
+    email: string;
+    district: string;
+    pincode: string;
+    primaryCategory: CategorySlug;
+    paymentMethod: "UPI" | "QR" | "ONLINE";
+    transactionRef: string;
+  }) => Seller;
+  registerSeller: (params: {
+    storeName: string;
+    ownerName: string;
+    phone: string;
+    email: string;
+    district: string;
+    pincode: string;
+    primaryCategory: CategorySlug;
+  }) => Seller;
+  submitSellerFeePayment: (
+    sellerId: string,
+    method: "UPI" | "QR" | "ONLINE",
+    transactionRef: string
+  ) => void;
+  approveSeller: (sellerId: string) => void;
+  rejectSeller: (sellerId: string) => void;
+  toggleSellerVerified: (sellerId: string) => void;
+  blockSeller: (sellerId: string, reason: string) => void;
+  unblockSeller: (sellerId: string) => void;
+  updateSellerCommission: (sellerId: string, customCommissionPct?: number) => void;
+  updateCommissionConfig: (config: CommissionConfig) => void;
+  moderateReport: (
+    reportId: string,
+    action: "Under Review" | "Dismiss" | "Warn Seller" | "Delist Product" | "Block Seller",
+    note?: string
+  ) => void;
+  settlePayout: (payoutId: string, transactionRef: string) => void;
+  upsertProduct: (product: Product) => void;
+  upsertProductsBulk: (newProducts: Product[]) => void;
+  deleteProduct: (productId: string) => void;
+  clearAllProducts: () => void;
+  updateOrderStatus: (orderId: string, status: OrderStatus, note?: string) => void;
+  bulkUpdateOrderStatus: (orderIds: string[], status: OrderStatus) => void;
+  upsertZone: (zone: DeliveryZone) => void;
+  upsertCoupon: (coupon: Coupon) => void;
+  upsertBanner: (banner: HeroBanner) => void;
+  resetDemoData: () => void;
+}
+
+const StoreContext = createContext<StoreContextValue | null>(null);
+
+export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const [snapshot, setSnapshot] = useState<StoreSnapshot>(getDefaultSnapshot);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(null);
+  const [isHydrated, setIsHydrated] = useState(false);
+  const [isCartOpen, setCartOpen] = useState(false);
+  const [isLocationModalOpen, setLocationModalOpen] = useState(false);
+
+  useEffect(() => {
+    const hydrateTimer = setTimeout(() => {
+      const local = loadStoreSnapshot();
+      setSnapshot(local);
+      setCart(loadCart());
+      setAppliedCouponCode(loadAppliedCoupon());
+      setIsHydrated(true);
+
+      // Hydrate from Supabase cloud DB if tables are ready
+      fetch("/api/store")
+        .then((r) => r.json())
+        .then((res) => {
+          if (res?.tablesReady && res?.data) {
+            const hasCloudSellers = Array.isArray(res.data.sellers) && res.data.sellers.length > 0;
+            if (hasCloudSellers) {
+              setSnapshot((prev) => {
+                const merged: StoreSnapshot = {
+                  ...prev,
+                  products: res.data.products ?? prev.products,
+                  sellers: res.data.sellers ?? prev.sellers,
+                  orders: res.data.orders ?? prev.orders,
+                  payoutLedger: res.data.payoutLedger ?? prev.payoutLedger,
+                  reports: res.data.reports ?? prev.reports,
+                };
+                saveStoreSnapshot(merged);
+                return merged;
+              });
+            } else {
+              // First-time seed to Supabase
+              fetch("/api/store", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(local),
+              }).catch(() => undefined);
+            }
+          }
+        })
+        .catch(() => undefined);
+    }, 0);
+
+    // Register PWA service worker safely
+    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    }
+
+    // Cross-tab sync so /admin and /seller edits reflect immediately across tabs
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "omnimart_store_v6") {
+        setSnapshot(loadStoreSnapshot());
+      }
+      if (e.key === "omnimart_cart_v1") {
+        setCart(loadCart());
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      clearTimeout(hydrateTimer);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+
+  const updateSnapshot = useCallback((updater: (prev: StoreSnapshot) => StoreSnapshot) => {
+    setSnapshot((prev) => {
+      const next = updater(prev);
+      saveStoreSnapshot(next);
+      fetch("/api/store", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(next),
+      }).catch(() => undefined);
+      return next;
+    });
+  }, []);
+
+  const getSellerById = useCallback(
+    (sellerId: string) => snapshot.sellers.find((s) => s.id === sellerId),
+    [snapshot.sellers]
+  );
+
+  const visibleProducts = useMemo(() => {
+    const activeSellerIds = new Set(
+      snapshot.sellers.filter((s) => s.status === "active").map((s) => s.id)
+    );
+    return snapshot.products.filter(
+      (p) => p.isActive && activeSellerIds.has(p.sellerId)
+    );
+  }, [snapshot.products, snapshot.sellers]);
+
+  const getEffectiveCommissionPct = useCallback(
+    (sellerId: string, categorySlug: CategorySlug) => {
+      const seller = snapshot.sellers.find((s) => s.id === sellerId);
+      if (seller?.customCommissionPct !== undefined) {
+        return seller.customCommissionPct;
+      }
+      return (
+        snapshot.commissionConfig.categoryRates[categorySlug] ??
+        snapshot.commissionConfig.globalDefaultPct
+      );
+    },
+    [snapshot.sellers, snapshot.commissionConfig]
+  );
+
+  const selectedZone = useMemo(() => {
+    return (
+      snapshot.zones.find((z) => z.id === snapshot.selectedZoneId) ??
+      snapshot.zones[0]
+    );
+  }, [snapshot.zones, snapshot.selectedZoneId]);
+
+  const appliedCoupon = useMemo(() => {
+    if (!appliedCouponCode) return null;
+    return (
+      snapshot.coupons.find(
+        (c) => c.code.toUpperCase() === appliedCouponCode.toUpperCase() && c.isActive
+      ) ?? null
+    );
+  }, [snapshot.coupons, appliedCouponCode]);
+
+  const cartTotals = useMemo<CartTotals>(() => {
+    let itemCount = 0;
+    let mrpTotal = 0;
+    let subtotal = 0;
+
+    for (const item of cart) {
+      const product = visibleProducts.find((p) => p.id === item.productId);
+      const variant = product?.variants.find((v) => v.id === item.variantId);
+      if (!product || !variant) continue;
+      itemCount += item.quantity;
+      mrpTotal += Math.max(variant.mrp, variant.price) * item.quantity;
+      subtotal += variant.price * item.quantity;
+    }
+
+    const productDiscount = Math.max(0, mrpTotal - subtotal);
+
+    let couponDiscount = 0;
+    if (appliedCoupon && subtotal >= appliedCoupon.minOrder) {
+      if (appliedCoupon.discountType === "flat") {
+        couponDiscount = appliedCoupon.discountValue;
+      } else {
+        const raw = Math.round((subtotal * appliedCoupon.discountValue) / 100);
+        couponDiscount = appliedCoupon.maxDiscount
+          ? Math.min(raw, appliedCoupon.maxDiscount)
+          : raw;
+      }
+      couponDiscount = Math.min(couponDiscount, subtotal);
+    }
+
+    const freeThreshold = selectedZone?.freeAbove ?? appConfig.freeDeliveryThreshold;
+    const baseDeliveryFee = selectedZone?.deliveryFee ?? appConfig.defaultDeliveryFee;
+    const afterCoupon = Math.max(0, subtotal - couponDiscount);
+    const deliveryFee =
+      itemCount === 0 || afterCoupon >= freeThreshold ? 0 : baseDeliveryFee;
+
+    return {
+      itemCount,
+      mrpTotal,
+      subtotal,
+      productDiscount,
+      couponDiscount,
+      deliveryFee,
+      total: afterCoupon + deliveryFee,
+      freeDeliveryThreshold: freeThreshold,
+      amountToFreeDelivery: Math.max(0, freeThreshold - afterCoupon),
+      meetsMinOrder: subtotal >= appConfig.minOrderAmount,
+    };
+  }, [cart, visibleProducts, appliedCoupon, selectedZone]);
+
+  const selectZone = useCallback(
+    (zoneId: string) => {
+      updateSnapshot((prev) => ({ ...prev, selectedZoneId: zoneId }));
+    },
+    [updateSnapshot]
+  );
+
+  const selectZoneByPincode = useCallback(
+    (pincode: string) => {
+      const found = snapshot.zones.find(
+        (z) => z.pincode === pincode.trim() && z.isServiceable
+      );
+      if (found) {
+        updateSnapshot((prev) => ({ ...prev, selectedZoneId: found.id }));
+        return found;
+      }
+      return null;
+    },
+    [snapshot.zones, updateSnapshot]
+  );
+
+  const addToCart = useCallback((productId: string, variantId: string, qty = 1) => {
+    setCart((prev) => {
+      const idx = prev.findIndex(
+        (i) => i.productId === productId && i.variantId === variantId
+      );
+      let next: CartItem[];
+      if (idx >= 0) {
+        next = prev.map((item, i) =>
+          i === idx ? { ...item, quantity: item.quantity + qty } : item
+        );
+      } else {
+        next = [...prev, { productId, variantId, quantity: qty }];
+      }
+      saveCart(next);
+      return next;
+    });
+  }, []);
+
+  const updateCartQty = useCallback((productId: string, variantId: string, qty: number) => {
+    setCart((prev) => {
+      const next =
+        qty <= 0
+          ? prev.filter(
+              (i) => !(i.productId === productId && i.variantId === variantId)
+            )
+          : prev.map((i) =>
+              i.productId === productId && i.variantId === variantId
+                ? { ...i, quantity: qty }
+                : i
+            );
+      saveCart(next);
+      return next;
+    });
+  }, []);
+
+  const removeFromCart = useCallback((productId: string, variantId: string) => {
+    setCart((prev) => {
+      const next = prev.filter(
+        (i) => !(i.productId === productId && i.variantId === variantId)
+      );
+      saveCart(next);
+      return next;
+    });
+  }, []);
+
+  const clearCart = useCallback(() => {
+    setCart([]);
+    saveCart([]);
+    setAppliedCouponCode(null);
+    saveAppliedCoupon(null);
+  }, []);
+
+  const applyCoupon = useCallback(
+    (code: string) => {
+      const clean = code.trim().toUpperCase();
+      const coupon = snapshot.coupons.find(
+        (c) => c.code.toUpperCase() === clean && c.isActive
+      );
+      if (!coupon) {
+        return { ok: false, message: "Invalid or expired coupon code." };
+      }
+      if (cartTotals.subtotal < coupon.minOrder) {
+        return {
+          ok: false,
+          message: `Minimum order of ${appConfig.currencySymbol}${coupon.minOrder} required for ${coupon.code}.`,
+        };
+      }
+      setAppliedCouponCode(coupon.code);
+      saveAppliedCoupon(coupon.code);
+      return { ok: true, message: `Coupon ${coupon.code} applied!` };
+    },
+    [snapshot.coupons, cartTotals.subtotal]
+  );
+
+  const removeCoupon = useCallback(() => {
+    setAppliedCouponCode(null);
+    saveAppliedCoupon(null);
+  }, []);
+
+  const toggleWishlist = useCallback(
+    (productId: string) => {
+      updateSnapshot((prev) => {
+        const exists = prev.customer.wishlist.includes(productId);
+        const wishlist = exists
+          ? prev.customer.wishlist.filter((id) => id !== productId)
+          : [productId, ...prev.customer.wishlist];
+        return { ...prev, customer: { ...prev.customer, wishlist } };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const recordRecentlyViewed = useCallback(
+    (productId: string) => {
+      updateSnapshot((prev) => {
+        const filtered = prev.customer.recentlyViewed.filter((id) => id !== productId);
+        const recentlyViewed = [productId, ...filtered].slice(0, 12);
+        return { ...prev, customer: { ...prev.customer, recentlyViewed } };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const recordSearch = useCallback(
+    (query: string) => {
+      const q = query.trim();
+      if (!q) return;
+      updateSnapshot((prev) => {
+        const filtered = prev.customer.recentSearches.filter(
+          (s) => s.toLowerCase() !== q.toLowerCase()
+        );
+        return {
+          ...prev,
+          customer: {
+            ...prev.customer,
+            recentSearches: [q, ...filtered].slice(0, 8),
+          },
+        };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const loginCustomer = useCallback(
+    (name: string, phone: string, email: string) => {
+      updateSnapshot((prev) => ({
+        ...prev,
+        customer: {
+          ...prev.customer,
+          name: name.trim() || prev.customer.name,
+          phone: phone.trim() || prev.customer.phone,
+          email: email.trim() || prev.customer.email,
+          isLoggedIn: true,
+        },
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const logoutCustomer = useCallback(() => {
+    updateSnapshot((prev) => ({
+      ...prev,
+      customer: { ...prev.customer, isLoggedIn: false },
+    }));
+  }, [updateSnapshot]);
+
+  const addAddress = useCallback(
+    (address: Omit<Address, "id">): Address => {
+      const created: Address = { ...address, id: `addr-${Date.now()}` };
+      updateSnapshot((prev) => ({
+        ...prev,
+        customer: {
+          ...prev.customer,
+          addresses: [created, ...prev.customer.addresses],
+        },
+      }));
+      return created;
+    },
+    [updateSnapshot]
+  );
+
+  const placeOrder = useCallback(
+    ({
+      address,
+      paymentMethod,
+      deliverySlot,
+    }: {
+      address: Address;
+      paymentMethod: PaymentMethod;
+      deliverySlot: string;
+    }): Order => {
+      const items = cart
+        .map((item) => {
+          const product = snapshot.products.find((p) => p.id === item.productId);
+          const variant = product?.variants.find((v) => v.id === item.variantId);
+          if (!product || !variant) return null;
+          return {
+            productId: product.id,
+            sellerId: product.sellerId,
+            slug: product.slug,
+            title: product.title,
+            brand: product.brand,
+            variantId: variant.id,
+            variantLabel: variant.label,
+            image: product.images[0],
+            price: variant.price,
+            mrp: variant.mrp,
+            quantity: item.quantity,
+            categorySlug: product.categorySlug,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+      const now = new Date().toISOString();
+      const randomNum = Math.floor(1000 + Math.random() * 9000);
+      const orderId = `OM-2026-${randomNum}`;
+      const order: Order = {
+        id: orderId,
+        customerId: snapshot.customer.id,
+        customerName: address.fullName,
+        customerPhone: address.phone,
+        address,
+        items: items.map(({ categorySlug: _c, ...rest }) => rest),
+        subtotal: cartTotals.subtotal,
+        productDiscount: cartTotals.productDiscount,
+        couponCode: appliedCoupon?.code,
+        couponDiscount: cartTotals.couponDiscount,
+        deliveryFee: cartTotals.deliveryFee,
+        total: cartTotals.total,
+        paymentMethod,
+        paymentStatus: paymentMethod === "COD" ? "Pending" : "Paid",
+        status: "Pending",
+        etaText: selectedZone.etaText,
+        deliverySlot,
+        createdAt: now,
+        timeline: [
+          {
+            status: "Pending",
+            timestamp: now,
+            note:
+              paymentMethod === "COD"
+                ? "Order placed (Cash on Delivery)"
+                : `Order placed & paid via ${paymentMethod}`,
+          },
+        ],
+      };
+
+      // Automated Order Split Calculation per Seller
+      const sellerTotals = new Map<
+        string,
+        { gross: number; commission: number; weightedPctSum: number }
+      >();
+      for (const item of items) {
+        const lineGross = item.price * item.quantity;
+        const pct = getEffectiveCommissionPct(item.sellerId, item.categorySlug);
+        const comm = Math.round((lineGross * pct) / 100);
+        const existing = sellerTotals.get(item.sellerId) ?? {
+          gross: 0,
+          commission: 0,
+          weightedPctSum: 0,
+        };
+        sellerTotals.set(item.sellerId, {
+          gross: existing.gross + lineGross,
+          commission: existing.commission + comm,
+          weightedPctSum: existing.weightedPctSum + pct * lineGross,
+        });
+      }
+
+      const sellerCount = Math.max(1, sellerTotals.size);
+      const deliveryShare = Math.round(cartTotals.deliveryFee / sellerCount);
+      const newPayouts: PayoutLedgerEntry[] = Array.from(sellerTotals.entries()).map(
+        ([sellerId, sums], idx) => {
+          const seller = snapshot.sellers.find((s) => s.id === sellerId);
+          const effectivePct =
+            sums.gross > 0
+              ? Math.round((sums.weightedPctSum / sums.gross) * 10) / 10
+              : snapshot.commissionConfig.globalDefaultPct;
+          const delFee = idx === 0 ? deliveryShare : 0;
+          return {
+            id: `PAY-${randomNum}-${idx + 1}`,
+            orderId,
+            sellerId,
+            sellerName: seller?.storeName ?? "Marketplace Seller",
+            grossAmount: sums.gross,
+            commissionPct: effectivePct,
+            platformCommission: sums.commission,
+            deliveryFee: delFee,
+            netSellerPayout: Math.max(0, sums.gross - sums.commission - delFee),
+            status: "Pending",
+            createdAt: now,
+          };
+        }
+      );
+
+      updateSnapshot((prev) => ({
+        ...prev,
+        orders: [order, ...prev.orders],
+        payoutLedger: [...newPayouts, ...prev.payoutLedger],
+        // Decrement stock on ordered variants
+        products: prev.products.map((p) => ({
+          ...p,
+          variants: p.variants.map((v) => {
+            const ordered = items.find(
+              (i) => i.productId === p.id && i.variantId === v.id
+            );
+            return ordered
+              ? { ...v, stock: Math.max(0, v.stock - ordered.quantity) }
+              : v;
+          }),
+        })),
+      }));
+
+      clearCart();
+      return order;
+    },
+    [
+      cart,
+      snapshot.products,
+      snapshot.customer.id,
+      cartTotals,
+      appliedCoupon,
+      selectedZone.etaText,
+      updateSnapshot,
+      clearCart,
+    ]
+  );
+
+  // Admin methods
+  const upsertProduct = useCallback(
+    (product: Product) => {
+      updateSnapshot((prev) => {
+        const exists = prev.products.some((p) => p.id === product.id);
+        const products = exists
+          ? prev.products.map((p) => (p.id === product.id ? product : p))
+          : [product, ...prev.products];
+        return { ...prev, products };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const upsertProductsBulk = useCallback(
+    (newProducts: Product[]) => {
+      if (newProducts.length === 0) return;
+      updateSnapshot((prev) => ({
+        ...prev,
+        products: [...newProducts, ...prev.products],
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const deleteProduct = useCallback(
+    (productId: string) => {
+      updateSnapshot((prev) => ({
+        ...prev,
+        products: prev.products.filter((p) => p.id !== productId),
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const clearAllProducts = useCallback(() => {
+    updateSnapshot((prev) => ({
+      ...prev,
+      products: [],
+    }));
+    clearCart();
+  }, [updateSnapshot, clearCart]);
+
+  const updateOrderStatus = useCallback(
+    (orderId: string, status: OrderStatus, note?: string) => {
+      const now = new Date().toISOString();
+      updateSnapshot((prev) => ({
+        ...prev,
+        orders: prev.orders.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                status,
+                paymentStatus: status === "Delivered" ? "Paid" : o.paymentStatus,
+                timeline: [
+                  ...o.timeline,
+                  {
+                    status,
+                    timestamp: now,
+                    note: note ?? `Status updated to ${status}`,
+                  },
+                ],
+              }
+            : o
+        ),
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const bulkUpdateOrderStatus = useCallback(
+    (orderIds: string[], status: OrderStatus) => {
+      const now = new Date().toISOString();
+      updateSnapshot((prev) => ({
+        ...prev,
+        orders: prev.orders.map((o) =>
+          orderIds.includes(o.id)
+            ? {
+                ...o,
+                status,
+                timeline: [
+                  ...o.timeline,
+                  {
+                    status,
+                    timestamp: now,
+                    note: `Bulk updated to ${status}`,
+                  },
+                ],
+              }
+            : o
+        ),
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const upsertZone = useCallback(
+    (zone: DeliveryZone) => {
+      updateSnapshot((prev) => {
+        const exists = prev.zones.some((z) => z.id === zone.id);
+        const zones = exists
+          ? prev.zones.map((z) => (z.id === zone.id ? zone : z))
+          : [...prev.zones, zone];
+        return { ...prev, zones };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const upsertCoupon = useCallback(
+    (coupon: Coupon) => {
+      updateSnapshot((prev) => {
+        const exists = prev.coupons.some((c) => c.id === coupon.id);
+        const coupons = exists
+          ? prev.coupons.map((c) => (c.id === coupon.id ? coupon : c))
+          : [...prev.coupons, coupon];
+        return { ...prev, coupons };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const upsertBanner = useCallback(
+    (banner: HeroBanner) => {
+      updateSnapshot((prev) => {
+        const exists = prev.banners.some((b) => b.id === banner.id);
+        const banners = exists
+          ? prev.banners.map((b) => (b.id === banner.id ? banner : b))
+          : [...prev.banners, banner];
+        return { ...prev, banners };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const submitReport = useCallback(
+    ({
+      productId,
+      reason,
+      notes,
+      reporterName,
+    }: {
+      productId: string;
+      reason: ReportReason;
+      notes: string;
+      reporterName?: string;
+    }): ProductReport | null => {
+      const product = snapshot.products.find((p) => p.id === productId);
+      if (!product) return null;
+      const seller = snapshot.sellers.find((s) => s.id === product.sellerId);
+      const report: ProductReport = {
+        id: `RPT-${Math.floor(200 + Math.random() * 799)}`,
+        productId: product.id,
+        productTitle: product.title,
+        sellerId: product.sellerId,
+        sellerName: seller?.storeName ?? "Unknown Seller",
+        reason,
+        notes: notes.trim() || reason,
+        reporterName: reporterName?.trim() || snapshot.customer.name || "Customer",
+        status: "Open",
+        createdAt: new Date().toISOString(),
+      };
+      updateSnapshot((prev) => ({
+        ...prev,
+        reports: [report, ...prev.reports],
+      }));
+      return report;
+    },
+    [snapshot.products, snapshot.sellers, snapshot.customer.name, updateSnapshot]
+  );
+
+  const buySellerHubAndApply = useCallback(
+    (params: {
+      storeName: string;
+      ownerName: string;
+      phone: string;
+      email: string;
+      district: string;
+      pincode: string;
+      primaryCategory: CategorySlug;
+      paymentMethod: "UPI" | "QR" | "ONLINE";
+      transactionRef: string;
+    }): Seller => {
+      const now = new Date().toISOString().slice(0, 10);
+      const created: Seller = {
+        id: `seller-${Date.now()}`,
+        storeName: params.storeName.trim(),
+        ownerName: params.ownerName.trim(),
+        phone: params.phone.trim(),
+        email: params.email.trim(),
+        district: params.district.trim(),
+        pincode: params.pincode.trim(),
+        primaryCategory: params.primaryCategory,
+        status: "pending",
+        isOfficialVerified: false,
+        registrationFeePaid: true,
+        registrationFeeAmount: appConfig.sellerRegistrationFee,
+        feePaymentMethod: params.paymentMethod,
+        feeTransactionRef: params.transactionRef.trim() || `UTR${Date.now()}`,
+        feePaidAt: now,
+        warnings: [],
+        rating: 4.5,
+        fulfillmentRate: 100,
+        joinedAt: now,
+      };
+      updateSnapshot((prev) => ({
+        ...prev,
+        sellers: [created, ...prev.sellers],
+      }));
+      return created;
+    },
+    [updateSnapshot]
+  );
+
+  const registerSeller = useCallback(
+    (params: {
+      storeName: string;
+      ownerName: string;
+      phone: string;
+      email: string;
+      district: string;
+      pincode: string;
+      primaryCategory: CategorySlug;
+    }): Seller => {
+      const created: Seller = {
+        id: `seller-${Date.now()}`,
+        storeName: params.storeName.trim(),
+        ownerName: params.ownerName.trim(),
+        phone: params.phone.trim(),
+        email: params.email.trim(),
+        district: params.district.trim(),
+        pincode: params.pincode.trim(),
+        primaryCategory: params.primaryCategory,
+        status: "payment_required",
+        isOfficialVerified: false,
+        registrationFeePaid: false,
+        registrationFeeAmount: appConfig.sellerRegistrationFee,
+        warnings: [],
+        rating: 4.5,
+        fulfillmentRate: 100,
+        joinedAt: new Date().toISOString().slice(0, 10),
+      };
+      updateSnapshot((prev) => ({
+        ...prev,
+        sellers: [created, ...prev.sellers],
+      }));
+      return created;
+    },
+    [updateSnapshot]
+  );
+
+  const submitSellerFeePayment = useCallback(
+    (sellerId: string, method: "UPI" | "QR" | "ONLINE", transactionRef: string) => {
+      const now = new Date().toISOString().slice(0, 10);
+      updateSnapshot((prev) => ({
+        ...prev,
+        sellers: prev.sellers.map((s) =>
+          s.id === sellerId
+            ? {
+                ...s,
+                status: "pending",
+                registrationFeePaid: true,
+                registrationFeeAmount: appConfig.sellerRegistrationFee,
+                feePaymentMethod: method,
+                feeTransactionRef: transactionRef.trim() || `UTR${Date.now()}`,
+                feePaidAt: now,
+              }
+            : s
+        ),
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const approveSeller = useCallback(
+    (sellerId: string) => {
+      updateSnapshot((prev) => ({
+        ...prev,
+        sellers: prev.sellers.map((s) =>
+          s.id === sellerId
+            ? { ...s, status: "active", blockReason: undefined }
+            : s
+        ),
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const rejectSeller = useCallback(
+    (sellerId: string) => {
+      updateSnapshot((prev) => ({
+        ...prev,
+        sellers: prev.sellers.map((s) =>
+          s.id === sellerId ? { ...s, status: "rejected" } : s
+        ),
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const toggleSellerVerified = useCallback(
+    (sellerId: string) => {
+      updateSnapshot((prev) => ({
+        ...prev,
+        sellers: prev.sellers.map((s) =>
+          s.id === sellerId
+            ? { ...s, isOfficialVerified: !s.isOfficialVerified }
+            : s
+        ),
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const blockSeller = useCallback(
+    (sellerId: string, reason: string) => {
+      updateSnapshot((prev) => ({
+        ...prev,
+        sellers: prev.sellers.map((s) =>
+          s.id === sellerId
+            ? {
+                ...s,
+                status: "blocked",
+                blockReason:
+                  reason.trim() || "Suspended by Platform Admin for policy violation.",
+              }
+            : s
+        ),
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const unblockSeller = useCallback(
+    (sellerId: string) => {
+      updateSnapshot((prev) => ({
+        ...prev,
+        sellers: prev.sellers.map((s) =>
+          s.id === sellerId
+            ? { ...s, status: "active", blockReason: undefined }
+            : s
+        ),
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const updateSellerCommission = useCallback(
+    (sellerId: string, customCommissionPct?: number) => {
+      updateSnapshot((prev) => ({
+        ...prev,
+        sellers: prev.sellers.map((s) =>
+          s.id === sellerId ? { ...s, customCommissionPct } : s
+        ),
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const updateCommissionConfig = useCallback(
+    (config: CommissionConfig) => {
+      updateSnapshot((prev) => ({
+        ...prev,
+        commissionConfig: config,
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const moderateReport = useCallback(
+    (
+      reportId: string,
+      action:
+        | "Under Review"
+        | "Dismiss"
+        | "Warn Seller"
+        | "Delist Product"
+        | "Block Seller",
+      note?: string
+    ) => {
+      updateSnapshot((prev) => {
+        const target = prev.reports.find((r) => r.id === reportId);
+        if (!target) return prev;
+
+        const nextStatus =
+          action === "Under Review"
+            ? "Under Review"
+            : action === "Dismiss"
+              ? "Dismissed"
+              : "Actioned";
+
+        let nextSellers = prev.sellers;
+        let nextProducts = prev.products;
+
+        if (action === "Warn Seller") {
+          nextSellers = prev.sellers.map((s) =>
+            s.id === target.sellerId
+              ? {
+                  ...s,
+                  warnings: [
+                    `Warning (${target.id}): ${target.reason} — ${note || target.notes}`,
+                    ...s.warnings,
+                  ],
+                }
+              : s
+          );
+        } else if (action === "Delist Product") {
+          nextProducts = prev.products.map((p) =>
+            p.id === target.productId ? { ...p, isActive: false } : p
+          );
+        } else if (action === "Block Seller") {
+          nextSellers = prev.sellers.map((s) =>
+            s.id === target.sellerId
+              ? {
+                  ...s,
+                  status: "blocked",
+                  blockReason: note || `Blocked due to report ${target.id} (${target.reason})`,
+                }
+              : s
+          );
+        }
+
+        return {
+          ...prev,
+          sellers: nextSellers,
+          products: nextProducts,
+          reports: prev.reports.map((r) =>
+            r.id === reportId
+              ? {
+                  ...r,
+                  status: nextStatus,
+                  resolutionNote: note || action,
+                }
+              : r
+          ),
+        };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const settlePayout = useCallback(
+    (payoutId: string, transactionRef: string) => {
+      const now = new Date().toISOString();
+      updateSnapshot((prev) => ({
+        ...prev,
+        payoutLedger: prev.payoutLedger.map((entry) =>
+          entry.id === payoutId
+            ? {
+                ...entry,
+                status: "Settled",
+                transactionRef: transactionRef.trim() || `UTR${Date.now()}`,
+                settledAt: now,
+              }
+            : entry
+        ),
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const resetDemoData = useCallback(() => {
+    const def = getDefaultSnapshot();
+    setSnapshot(def);
+    saveStoreSnapshot(def);
+    clearCart();
+  }, [clearCart]);
+
+  return (
+    <StoreContext.Provider
+      value={{
+        isHydrated,
+        products: snapshot.products,
+        visibleProducts,
+        categories: snapshot.categories,
+        zones: snapshot.zones,
+        coupons: snapshot.coupons,
+        banners: snapshot.banners,
+        orders: snapshot.orders,
+        sellers: snapshot.sellers,
+        commissionConfig: snapshot.commissionConfig,
+        payoutLedger: snapshot.payoutLedger,
+        reports: snapshot.reports,
+        customer: snapshot.customer,
+        selectedZone,
+        cart,
+        cartTotals,
+        appliedCoupon,
+        isCartOpen,
+        isLocationModalOpen,
+        setCartOpen,
+        setLocationModalOpen,
+        selectZone,
+        selectZoneByPincode,
+        getSellerById,
+        getEffectiveCommissionPct,
+        addToCart,
+        updateCartQty,
+        removeFromCart,
+        clearCart,
+        applyCoupon,
+        removeCoupon,
+        toggleWishlist,
+        recordRecentlyViewed,
+        recordSearch,
+        loginCustomer,
+        logoutCustomer,
+        addAddress,
+        placeOrder,
+        submitReport,
+        buySellerHubAndApply,
+        registerSeller,
+        submitSellerFeePayment,
+        approveSeller,
+        rejectSeller,
+        toggleSellerVerified,
+        blockSeller,
+        unblockSeller,
+        updateSellerCommission,
+        updateCommissionConfig,
+        moderateReport,
+        settlePayout,
+        upsertProduct,
+        upsertProductsBulk,
+        deleteProduct,
+        clearAllProducts,
+        updateOrderStatus,
+        bulkUpdateOrderStatus,
+        upsertZone,
+        upsertCoupon,
+        upsertBanner,
+        resetDemoData,
+      }}
+    >
+      {children}
+    </StoreContext.Provider>
+  );
+}
+
+export function useStore() {
+  const ctx = useContext(StoreContext);
+  if (!ctx) {
+    throw new Error("useStore must be used inside StoreProvider");
+  }
+  return ctx;
+}

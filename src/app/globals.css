@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+:root {
+  --brand-primary: #0c831f;
+  --brand-primary-hover: #096a19;
+  --brand-accent: #2874f0;
+  --brand-deal: #ff9900;
+  --surface: #ffffff;
+  --bg-page: #f4f6f8;
+  --border-hairline: #e5e7eb;
+  --text-primary: #111827;
+  --text-secondary: #6b7280;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Hide scrollbars cleanly for horizontal carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.tilt-3d {
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tilt-3d {
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}

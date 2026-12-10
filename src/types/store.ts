@@ -1,0 +1,273 @@
+export type CategorySlug =
+  | "groceries"
+  | "electronics"
+  | "fashion"
+  | "books"
+  | "home-kitchen"
+  | "personal-care"
+  | "snacks-drinks"
+  | "sports-toys";
+
+export interface Category {
+  id: string;
+  slug: CategorySlug;
+  name: string;
+  shortName: string;
+  icon: string;
+  color: string;
+  subcategories: string[];
+  quickDeliveryEligible: boolean;
+}
+
+export interface ProductVariant {
+  id: string;
+  label: string;
+  price: number;
+  mrp: number;
+  stock: number;
+  sku?: string;
+}
+
+export interface ProductReview {
+  id: string;
+  authorName: string;
+  rating: number;
+  title: string;
+  comment: string;
+  verifiedPurchase: boolean;
+  createdAt: string;
+}
+
+export type SellerStatus =
+  | "payment_required"
+  | "pending"
+  | "active"
+  | "blocked"
+  | "rejected";
+
+export interface Seller {
+  id: string;
+  storeName: string;
+  ownerName: string;
+  phone: string;
+  email: string;
+  district: string;
+  pincode: string;
+  primaryCategory: CategorySlug;
+  status: SellerStatus;
+  isOfficialVerified: boolean;
+  registrationFeePaid: boolean;
+  registrationFeeAmount: number;
+  feePaymentMethod?: "UPI" | "QR" | "ONLINE";
+  feeTransactionRef?: string;
+  feePaidAt?: string;
+  blockReason?: string;
+  warnings: string[];
+  customCommissionPct?: number;
+  rating: number;
+  fulfillmentRate: number;
+  joinedAt: string;
+}
+
+export interface CommissionConfig {
+  globalDefaultPct: number;
+  categoryRates: Record<CategorySlug, number>;
+}
+
+export interface PayoutLedgerEntry {
+  id: string;
+  orderId: string;
+  sellerId: string;
+  sellerName: string;
+  grossAmount: number;
+  commissionPct: number;
+  platformCommission: number;
+  deliveryFee: number;
+  netSellerPayout: number;
+  status: "Pending" | "Settled";
+  transactionRef?: string;
+  settledAt?: string;
+  createdAt: string;
+}
+
+export type ReportReason =
+  | "Fake/Counterfeit"
+  | "Wrong Price"
+  | "Damaged/Expired"
+  | "Misbehavior";
+
+export type ReportStatus = "Open" | "Under Review" | "Dismissed" | "Actioned";
+
+export interface ProductReport {
+  id: string;
+  productId: string;
+  productTitle: string;
+  sellerId: string;
+  sellerName: string;
+  reason: ReportReason;
+  notes: string;
+  reporterName: string;
+  status: ReportStatus;
+  resolutionNote?: string;
+  createdAt: string;
+}
+
+export interface Product {
+  id: string;
+  slug: string;
+  sellerId: string;
+  title: string;
+  brand: string;
+  categorySlug: CategorySlug;
+  subcategory: string;
+  description: string;
+  highlights: string[];
+  specs: Record<string, string>;
+  images: string[];
+  variants: ProductVariant[];
+  rating: number;
+  reviewCount: number;
+  reviews: ProductReview[];
+  tags: string[]; // e.g., "trending", "best-seller", "flash-deal", "under-199", "top-rated"
+  quickDelivery: boolean;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface DeliveryZone {
+  id: string;
+  pincode: string;
+  town: string;
+  district: string;
+  state: string;
+  deliveryType: "quick" | "standard";
+  etaText: string;
+  deliveryFee: number;
+  freeAbove: number;
+  codEnabled: boolean;
+  isServiceable: boolean;
+}
+
+export interface Address {
+  id: string;
+  fullName: string;
+  phone: string;
+  altPhone?: string;
+  houseFlat: string;
+  streetArea: string;
+  landmark?: string;
+  town: string;
+  district: string;
+  pincode: string;
+  type: "Home" | "Work" | "Other";
+  isDefault?: boolean;
+}
+
+export interface Coupon {
+  id: string;
+  code: string;
+  description: string;
+  discountType: "flat" | "percent";
+  discountValue: number;
+  minOrder: number;
+  maxDiscount?: number;
+  isActive: boolean;
+}
+
+export interface HeroBanner {
+  id: string;
+  title: string;
+  subtitle: string;
+  badge: string;
+  ctaText: string;
+  ctaLink: string;
+  bgGradient: string;
+  isActive: boolean;
+}
+
+export interface CartItem {
+  productId: string;
+  variantId: string;
+  quantity: number;
+}
+
+export type OrderStatus =
+  | "Pending"
+  | "Packed"
+  | "Ready to Ship"
+  | "Shipped"
+  | "Out for Delivery"
+  | "Delivered"
+  | "Cancelled"
+  | "Returned";
+
+export type PaymentMethod = "COD" | "UPI" | "CARD";
+
+export interface OrderItemSnapshot {
+  productId: string;
+  sellerId: string;
+  slug: string;
+  title: string;
+  brand: string;
+  variantId: string;
+  variantLabel: string;
+  image: string;
+  price: number;
+  mrp: number;
+  quantity: number;
+}
+
+export interface OrderTimelineStep {
+  status: OrderStatus;
+  timestamp: string;
+  note: string;
+}
+
+export interface Order {
+  id: string;
+  customerId: string;
+  customerName: string;
+  customerPhone: string;
+  address: Address;
+  items: OrderItemSnapshot[];
+  subtotal: number;
+  productDiscount: number;
+  couponCode?: string;
+  couponDiscount: number;
+  deliveryFee: number;
+  total: number;
+  paymentMethod: PaymentMethod;
+  paymentStatus: "Paid" | "Pending";
+  status: OrderStatus;
+  etaText: string;
+  deliverySlot: string;
+  createdAt: string;
+  timeline: OrderTimelineStep[];
+}
+
+export interface CustomerProfile {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  isLoggedIn: boolean;
+  addresses: Address[];
+  wishlist: string[];
+  recentlyViewed: string[];
+  recentSearches: string[];
+}
+
+export interface StoreSnapshot {
+  products: Product[];
+  categories: Category[];
+  zones: DeliveryZone[];
+  coupons: Coupon[];
+  banners: HeroBanner[];
+  orders: Order[];
+  sellers: Seller[];
+  commissionConfig: CommissionConfig;
+  payoutLedger: PayoutLedgerEntry[];
+  reports: ProductReport[];
+  customer: CustomerProfile;
+  selectedZoneId: string;
+}

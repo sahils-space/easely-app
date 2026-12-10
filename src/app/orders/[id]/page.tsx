@@ -1,0 +1,232 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { useParams, useSearchParams } from "next/navigation";
+import {
+  CheckCircle2,
+  Clock,
+  MapPin,
+  Package,
+  Printer,
+  Truck,
+} from "lucide-react";
+import { appConfig, formatPrice } from "@/config/appConfig";
+import { useStore } from "@/context/StoreContext";
+import { OrderStatus } from "@/types/store";
+
+const STEPS: OrderStatus[] = [
+  "Pending",
+  "Packed",
+  "Out for Delivery",
+  "Delivered",
+];
+
+export default function OrderTrackingPage() {
+  const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
+  const isNewlyPlaced = searchParams.get("placed") === "1";
+  const { orders } = useStore();
+
+  const order = orders.find((o) => o.id === params.id);
+
+  if (!order) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8">
+          <h1 className="text-lg font-extrabold text-[#111827]">Order not found</h1>
+          <Link
+            href="/account"
+            className="mt-4 inline-block rounded-xl bg-[#0C831F] px-5 py-2 text-xs font-bold text-white"
+          >
+            View My Orders
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const currentIdx = STEPS.indexOf(order.status);
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-5 px-3 py-5 sm:px-6">
+      {isNewlyPlaced && (
+        <div className="no-print flex items-center gap-3 rounded-2xl border border-[#0C831F]/30 bg-[#ECFDF5] p-4">
+          <CheckCircle2 className="h-7 w-7 shrink-0 text-[#0C831F]" />
+          <div>
+            <h1 className="text-base font-extrabold text-[#111827]">
+              Order Confirmed! ({order.id})
+            </h1>
+            <p className="text-xs text-[#0C831F] font-semibold">
+              Estimated arrival: {order.etaText} • {order.deliverySlot}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Tracking Timeline */}
+      <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-4">
+          <div>
+            <p className="text-xs font-bold text-[#6B7280]">ORDER ID</p>
+            <h2 className="text-lg font-extrabold text-[#111827]">{order.id}</h2>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full bg-[#ECFDF5] px-3 py-1 text-xs font-extrabold text-[#0C831F]">
+              {order.status}
+            </span>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="no-print inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-3 py-1.5 text-xs font-bold text-[#111827] hover:bg-[#F4F6F8]"
+            >
+              <Printer className="h-3.5 w-3.5" /> Print Invoice
+            </button>
+          </div>
+        </div>
+
+        {/* Stepper */}
+        {order.status !== "Cancelled" && order.status !== "Returned" && (
+          <div className="mt-5 grid grid-cols-4 gap-2">
+            {STEPS.map((st, idx) => {
+              const reached = currentIdx >= idx;
+              const Icon =
+                idx === 0
+                  ? Clock
+                  : idx === 1
+                    ? Package
+                    : idx === 2
+                      ? Truck
+                      : CheckCircle2;
+              return (
+                <div key={st} className="flex flex-col items-center text-center">
+                  <div
+                    className={`flex h-9 w-9 items-center justify-center rounded-full ${
+                      reached
+                        ? "bg-[#0C831F] text-white"
+                        : "bg-[#F4F6F8] text-[#6B7280]"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <p
+                    className={`mt-1.5 text-[11px] font-bold ${
+                      reached ? "text-[#111827]" : "text-[#6B7280]"
+                    }`}
+                  >
+                    {st === "Pending" ? "Order Placed" : st}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Activity Log */}
+        <div className="mt-5 space-y-2 border-t border-[#E5E7EB] pt-4">
+          {order.timeline.map((step, i) => (
+            <div key={i} className="flex items-start justify-between text-xs">
+              <div>
+                <span className="font-bold text-[#111827]">{step.status}: </span>
+                <span className="text-[#4B5563]">{step.note}</span>
+              </div>
+              <span className="text-[#6B7280]">
+                {new Date(step.timestamp).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Printable Tax Invoice */}
+      <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E5E7EB] pb-4">
+          <div>
+            <p className="text-base font-extrabold text-[#111827]">
+              {appConfig.appName} — Tax Invoice
+            </p>
+            <p className="text-xs text-[#6B7280]">{appConfig.companyLegalName}</p>
+            <p className="text-[11px] text-[#6B7280]">
+              {appConfig.companyAddress} • GSTIN: {appConfig.gstNumber}
+            </p>
+          </div>
+          <div className="text-right text-xs text-[#6B7280]">
+            <p>Date: {new Date(order.createdAt).toLocaleDateString()}</p>
+            <p>
+              Payment: {order.paymentMethod} ({order.paymentStatus})
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-start gap-2 text-xs text-[#4B5563]">
+          <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#0C831F]" />
+          <div>
+            <p className="font-bold text-[#111827]">
+              Deliver To: {order.address.fullName} ({order.address.phone})
+            </p>
+            <p>
+              {order.address.houseFlat}, {order.address.streetArea},{" "}
+              {order.address.town}, {order.address.district} —{" "}
+              {order.address.pincode}
+            </p>
+          </div>
+        </div>
+
+        <div className="overflow-hidden rounded-xl border border-[#E5E7EB]">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-[#F4F6F8] text-[#6B7280]">
+              <tr>
+                <th className="px-3 py-2.5">Item</th>
+                <th className="px-3 py-2.5">Variant</th>
+                <th className="px-3 py-2.5 text-center">Qty</th>
+                <th className="px-3 py-2.5 text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E5E7EB]">
+              {order.items.map((item) => (
+                <tr key={`${item.productId}-${item.variantId}`}>
+                  <td className="px-3 py-2.5 font-semibold text-[#111827]">
+                    {item.title}
+                  </td>
+                  <td className="px-3 py-2.5 text-[#6B7280]">
+                    {item.variantLabel}
+                  </td>
+                  <td className="px-3 py-2.5 text-center">{item.quantity}</td>
+                  <td className="px-3 py-2.5 text-right font-bold">
+                    {formatPrice(item.price * item.quantity)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="ml-auto max-w-xs space-y-1 text-xs">
+          <div className="flex justify-between text-[#6B7280]">
+            <span>Subtotal</span>
+            <span>{formatPrice(order.subtotal)}</span>
+          </div>
+          {order.couponDiscount > 0 && (
+            <div className="flex justify-between text-[#0C831F]">
+              <span>Coupon ({order.couponCode})</span>
+              <span>−{formatPrice(order.couponDiscount)}</span>
+            </div>
+          )}
+          <div className="flex justify-between text-[#6B7280]">
+            <span>Delivery Fee</span>
+            <span>
+              {order.deliveryFee === 0 ? "FREE" : formatPrice(order.deliveryFee)}
+            </span>
+          </div>
+          <div className="flex justify-between border-t border-[#E5E7EB] pt-2 text-sm font-extrabold text-[#111827]">
+            <span>Total Paid / Due</span>
+            <span>{formatPrice(order.total)}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

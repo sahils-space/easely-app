@@ -1,0 +1,308 @@
+import { NextRequest, NextResponse } from "next/server";
+import { StoreSnapshot } from "@/types/store";
+
+function getSupabaseEnv() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceKey) return null;
+  return { url, serviceKey };
+}
+
+async function sbFetch(
+  url: string,
+  serviceKey: string,
+  path: string,
+  init?: RequestInit
+) {
+  return fetch(`${url}/rest/v1/${path}`, {
+    ...init,
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+    cache: "no-store",
+  });
+}
+
+export async function GET() {
+  const env = getSupabaseEnv();
+  if (!env) {
+    return NextResponse.json({ cloudEnabled: false });
+  }
+
+  try {
+    const [prodRes, sellRes, ordRes, payRes, rptRes] = await Promise.all([
+      sbFetch(env.url, env.serviceKey, "products?select=*"),
+      sbFetch(env.url, env.serviceKey, "sellers?select=*"),
+      sbFetch(env.url, env.serviceKey, "orders?select=*&order=created_at.desc"),
+      sbFetch(env.url, env.serviceKey, "payout_ledger?select=*&order=created_at.desc"),
+      sbFetch(env.url, env.serviceKey, "product_reports?select=*&order=created_at.desc"),
+    ]);
+
+    if (!prodRes.ok || !sellRes.ok) {
+      return NextResponse.json({
+        cloudEnabled: true,
+        tablesReady: false,
+      });
+    }
+
+    const [products, sellers, orders, payoutLedger, reports] = await Promise.all([
+      prodRes.json(),
+      sellRes.json(),
+      ordRes.ok ? ordRes.json() : [],
+      payRes.ok ? payRes.json() : [],
+      rptRes.ok ? rptRes.json() : [],
+    ]);
+
+    return NextResponse.json({
+      cloudEnabled: true,
+      tablesReady: true,
+      data: {
+        products: (products as Array<Record<string, unknown>>).map((p) => ({
+          id: p.id,
+          slug: p.slug,
+          sellerId: p.seller_id,
+          title: p.title,
+          brand: p.brand,
+          categorySlug: p.category_slug,
+          subcategory: p.subcategory,
+          description: p.description,
+          highlights: p.highlights ?? [],
+          specs: p.specs ?? {},
+          images: p.images ?? [],
+          variants: p.variants ?? [],
+          rating: Number(p.rating ?? 4.5),
+          reviewCount: Number(p.review_count ?? 0),
+          reviews: p.reviews ?? [],
+          tags: p.tags ?? [],
+          quickDelivery: Boolean(p.quick_delivery),
+          isActive: Boolean(p.is_active),
+          createdAt: String(p.created_at ?? ""),
+        })),
+        sellers: (sellers as Array<Record<string, unknown>>).map((s) => ({
+          id: s.id,
+          storeName: s.store_name,
+          ownerName: s.owner_name,
+          phone: s.phone,
+          email: s.email,
+          district: s.district,
+          pincode: s.pincode,
+          primaryCategory: s.primary_category,
+          status: s.status,
+          isOfficialVerified: Boolean(s.is_official_verified),
+          registrationFeePaid: Boolean(s.registration_fee_paid),
+          registrationFeeAmount: Number(s.registration_fee_amount ?? 500),
+          feePaymentMethod: s.fee_payment_method ?? undefined,
+          feeTransactionRef: s.fee_transaction_ref ?? undefined,
+          feePaidAt: s.fee_paid_at ?? undefined,
+          blockReason: s.block_reason ?? undefined,
+          warnings: s.warnings ?? [],
+          customCommissionPct:
+            s.custom_commission_pct !== null && s.custom_commission_pct !== undefined
+              ? Number(s.custom_commission_pct)
+              : undefined,
+          rating: Number(s.rating ?? 4.5),
+          fulfillmentRate: Number(s.fulfillment_rate ?? 100),
+          joinedAt: String(s.joined_at ?? ""),
+        })),
+        orders: (orders as Array<Record<string, unknown>>).map((o) => ({
+          id: o.id,
+          customerId: o.customer_id,
+          customerName: o.customer_name,
+          customerPhone: o.customer_phone,
+          address: o.address,
+          items: o.items ?? [],
+          subtotal: Number(o.subtotal),
+          productDiscount: Number(o.product_discount ?? 0),
+          couponCode: o.coupon_code ?? undefined,
+          couponDiscount: Number(o.coupon_discount ?? 0),
+          deliveryFee: Number(o.delivery_fee ?? 0),
+          total: Number(o.total),
+          paymentMethod: o.payment_method,
+          paymentStatus: o.payment_status,
+          status: o.status,
+          etaText: o.eta_text,
+          deliverySlot: o.delivery_slot,
+          timeline: o.timeline ?? [],
+          createdAt: String(o.created_at ?? ""),
+        })),
+        payoutLedger: (payoutLedger as Array<Record<string, unknown>>).map((p) => ({
+          id: p.id,
+          orderId: p.order_id,
+          sellerId: p.seller_id,
+          sellerName: p.seller_name,
+          grossAmount: Number(p.gross_amount),
+          commissionPct: Number(p.commission_pct),
+          platformCommission: Number(p.platform_commission),
+          deliveryFee: Number(p.delivery_fee ?? 0),
+          netSellerPayout: Number(p.net_seller_payout),
+          status: p.status,
+          transactionRef: p.transaction_ref ?? undefined,
+          settledAt: p.settled_at ?? undefined,
+          createdAt: String(p.created_at ?? ""),
+        })),
+        reports: (reports as Array<Record<string, unknown>>).map((r) => ({
+          id: r.id,
+          productId: r.product_id,
+          productTitle: r.product_title,
+          sellerId: r.seller_id,
+          sellerName: r.seller_name,
+          reason: r.reason,
+          notes: r.notes,
+          reporterName: r.reporter_name,
+          status: r.status,
+          resolutionNote: r.resolution_note ?? undefined,
+          createdAt: String(r.created_at ?? ""),
+        })),
+      },
+    });
+  } catch {
+    return NextResponse.json({ cloudEnabled: true, tablesReady: false });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  const env = getSupabaseEnv();
+  if (!env) {
+    return NextResponse.json({ ok: false, cloudEnabled: false });
+  }
+
+  try {
+    const snap = (await req.json()) as StoreSnapshot;
+
+    const upsert = (table: string, rows: unknown[]) =>
+      rows.length === 0
+        ? Promise.resolve()
+        : sbFetch(env.url, env.serviceKey, table, {
+            method: "POST",
+            headers: { Prefer: "resolution=merge-duplicates" },
+            body: JSON.stringify(rows),
+          });
+
+    await Promise.all([
+      upsert(
+        "categories",
+        snap.categories.map((c) => ({
+          id: c.id,
+          slug: c.slug,
+          name: c.name,
+          short_name: c.shortName,
+          icon: c.icon,
+          color: c.color,
+          subcategories: c.subcategories,
+          quick_delivery_eligible: c.quickDeliveryEligible,
+        }))
+      ),
+      upsert(
+        "sellers",
+        snap.sellers.map((s) => ({
+          id: s.id,
+          store_name: s.storeName,
+          owner_name: s.ownerName,
+          phone: s.phone,
+          email: s.email,
+          district: s.district,
+          pincode: s.pincode,
+          primary_category: s.primaryCategory,
+          status: s.status,
+          is_official_verified: s.isOfficialVerified,
+          registration_fee_paid: s.registrationFeePaid,
+          registration_fee_amount: s.registrationFeeAmount,
+          fee_payment_method: s.feePaymentMethod ?? null,
+          fee_transaction_ref: s.feeTransactionRef ?? null,
+          fee_paid_at: s.feePaidAt ?? null,
+          block_reason: s.blockReason ?? null,
+          warnings: s.warnings,
+          custom_commission_pct: s.customCommissionPct ?? null,
+          rating: s.rating,
+          fulfillment_rate: s.fulfillmentRate,
+          joined_at: s.joinedAt,
+        }))
+      ),
+      upsert(
+        "products",
+        snap.products.map((p) => ({
+          id: p.id,
+          slug: p.slug,
+          seller_id: p.sellerId,
+          title: p.title,
+          brand: p.brand,
+          category_slug: p.categorySlug,
+          subcategory: p.subcategory,
+          description: p.description,
+          highlights: p.highlights,
+          specs: p.specs,
+          images: p.images,
+          variants: p.variants,
+          rating: p.rating,
+          review_count: p.reviewCount,
+          reviews: p.reviews,
+          tags: p.tags,
+          quick_delivery: p.quickDelivery,
+          is_active: p.isActive,
+        }))
+      ),
+      upsert(
+        "orders",
+        snap.orders.map((o) => ({
+          id: o.id,
+          customer_id: o.customerId,
+          customer_name: o.customerName,
+          customer_phone: o.customerPhone,
+          address: o.address,
+          items: o.items,
+          subtotal: o.subtotal,
+          product_discount: o.productDiscount,
+          coupon_code: o.couponCode ?? null,
+          coupon_discount: o.couponDiscount,
+          delivery_fee: o.deliveryFee,
+          total: o.total,
+          payment_method: o.paymentMethod,
+          payment_status: o.paymentStatus,
+          status: o.status,
+          eta_text: o.etaText,
+          delivery_slot: o.deliverySlot,
+          timeline: o.timeline,
+        }))
+      ),
+      upsert(
+        "payout_ledger",
+        snap.payoutLedger.map((p) => ({
+          id: p.id,
+          order_id: p.orderId,
+          seller_id: p.sellerId,
+          seller_name: p.sellerName,
+          gross_amount: p.grossAmount,
+          commission_pct: p.commissionPct,
+          platform_commission: p.platformCommission,
+          delivery_fee: p.deliveryFee,
+          net_seller_payout: p.netSellerPayout,
+          status: p.status,
+          transaction_ref: p.transactionRef ?? null,
+          settled_at: p.settledAt ?? null,
+        }))
+      ),
+      upsert(
+        "product_reports",
+        snap.reports.map((r) => ({
+          id: r.id,
+          product_id: r.productId,
+          product_title: r.productTitle,
+          seller_id: r.sellerId,
+          seller_name: r.sellerName,
+          reason: r.reason,
+          notes: r.notes,
+          reporter_name: r.reporterName,
+          status: r.status,
+          resolution_note: r.resolutionNote ?? null,
+        }))
+      ),
+    ]);
+
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ ok: false }, { status: 500 });
+  }
+}
