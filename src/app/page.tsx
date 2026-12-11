@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { PackagePlus, Store } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
 import { appConfig } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
 import { CategoryStrip } from "@/components/home/CategoryStrip";
@@ -40,20 +40,20 @@ export default function HomePage() {
       {active.length === 0 ? (
         <section className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center space-y-3">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#0C831F]">
-            <PackagePlus className="h-6 w-6" />
+            <ShoppingBag className="h-6 w-6" />
           </div>
           <h2 className="text-lg font-extrabold text-[#111827]">
-            Your Store Catalog Is Ready
+            No products found here right now
           </h2>
           <p className="mx-auto max-w-md text-xs text-[#6B7280]">
-            All sample products have been cleared. Upload your own products via CSV/JSON in the Seller Hub.
+            Browse all categories to explore fresh essentials and daily deals.
           </p>
           <div className="flex flex-wrap justify-center gap-2.5 pt-1">
             <Link
-              href="/seller"
+              href="/categories"
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#0C831F] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#096A19]"
             >
-              <Store className="h-4 w-4" /> Upload Catalog in Seller Hub
+              Browse All Categories
             </Link>
           </div>
         </section>

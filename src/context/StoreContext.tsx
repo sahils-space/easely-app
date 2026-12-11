@@ -204,7 +204,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     // Cross-tab sync so /admin and /seller edits reflect immediately across tabs
     const onStorage = (e: StorageEvent) => {
-      if (e.key === "omnimart_store_v10") {
+      if (e.key === "omnimart_store_v11") {
         setSnapshot(loadStoreSnapshot());
       }
       if (e.key === "omnimart_cart_v1") {
