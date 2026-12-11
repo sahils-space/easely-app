@@ -49,7 +49,7 @@ export const appConfig: AppConfig = {
   logoUrl: "/icons/brand-mark.svg",
   supportPhone: "+91 98765 43210",
   supportWhatsApp: "919876543210",
-  supportEmail: "support@easely.in",
+  supportEmail: "support@easely.store",
   companyLegalName: "Easely Commerce Pvt. Ltd.",
   companyAddress: "Plot 42, Tech & Logistics Park, Srinagar-Baramulla Highway, 193121",
   gstNumber: "01AABCO1234M1Z5",

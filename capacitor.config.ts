@@ -9,7 +9,7 @@ const config = {
   appName: appConfig.appName,
   webDir: "out",
   server: {
-    url: "https://easely-app.vercel.app",
+    url: "https://easely.store",
     androidScheme: "https",
     cleartext: false,
   },
