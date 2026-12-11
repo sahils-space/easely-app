@@ -23,7 +23,7 @@ import {
   Zap,
   ZoomIn,
 } from "lucide-react";
-import { formatPrice } from "@/config/appConfig";
+import { appConfig, formatPrice } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
 import { ProductRail } from "@/components/home/ProductRail";
 import { ReportReason } from "@/types/store";
@@ -451,35 +451,33 @@ export function ProductDetailClient({ slug }: { slug: string }) {
             </div>
 
             {/* Seller Badge & Report Product / Seller */}
-            {seller && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E7EB] pt-4 text-xs">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1 font-bold text-[#111827]">
-                    <Store className="h-4 w-4 text-[#6B7280]" />
-                    Sold by {seller.storeName}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E7EB] pt-4 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 font-bold text-[#111827]">
+                  <Store className="h-4 w-4 text-[#6B7280]" />
+                  Sold by {seller ? seller.storeName : appConfig.appName}
+                </span>
+                {seller?.isOfficialVerified && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-extrabold text-[#2874F0]">
+                    <BadgeCheck className="h-3.5 w-3.5" /> Official Verified
                   </span>
-                  {seller.isOfficialVerified && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-extrabold text-[#2874F0]">
-                      <BadgeCheck className="h-3.5 w-3.5" /> Official Verified
-                    </span>
-                  )}
-                  <span className="rounded bg-[#F4F6F8] px-2 py-0.5 text-[11px] font-bold text-[#111827]">
-                    {seller.rating.toFixed(1)}★ Seller
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setReportDoneId(null);
-                    setReportOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1 font-semibold text-[#6B7280] hover:text-red-600"
-                >
-                  <Flag className="h-3.5 w-3.5" /> Report this item / seller
-                </button>
+                )}
+                <span className="rounded bg-[#F4F6F8] px-2 py-0.5 text-[11px] font-bold text-[#111827]">
+                  {(seller?.rating ?? 4.8).toFixed(1)}★ Seller
+                </span>
               </div>
-            )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setReportDoneId(null);
+                  setReportOpen(true);
+                }}
+                className="inline-flex items-center gap-1 font-semibold text-[#6B7280] hover:text-red-600"
+              >
+                <Flag className="h-3.5 w-3.5" /> Report this item / seller
+              </button>
+            </div>
           </div>
 
           {/* Description & Highlights */}

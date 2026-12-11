@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { BadgeCheck, Clock, Heart, Minus, Plus, Star } from "lucide-react";
-import { formatPrice } from "@/config/appConfig";
+import { appConfig, formatPrice } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
 import { Product } from "@/types/store";
 
@@ -122,17 +122,17 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
             {product.title}
           </Link>
 
-          {seller && (
-            <div className="mt-1 flex items-center gap-1 text-[10px] font-medium text-[#6B7280]">
-              <span className="truncate">{seller.storeName}</span>
-              {seller.isOfficialVerified && (
-                <BadgeCheck
-                  aria-label="Official Verified Seller"
-                  className="h-3.5 w-3.5 shrink-0 text-[#2874F0]"
-                />
-              )}
-            </div>
-          )}
+          <div className="mt-1 flex items-center gap-1 text-[10px] font-medium text-[#6B7280]">
+            <span className="truncate">
+              {seller ? seller.storeName : appConfig.appName}
+            </span>
+            {seller?.isOfficialVerified && (
+              <BadgeCheck
+                aria-label="Official Verified Seller"
+                className="h-3.5 w-3.5 shrink-0 text-[#2874F0]"
+              />
+            )}
+          </div>
         </div>
 
         {/* Price + Smart ADD / Stepper */}

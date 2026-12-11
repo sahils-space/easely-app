@@ -12,7 +12,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { formatPrice } from "@/config/appConfig";
+import { appConfig, formatPrice } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
 import { Seller } from "@/types/store";
 
@@ -242,7 +242,11 @@ export function SellersTab() {
                             onClick={() => approveSeller(s.id)}
                             className="inline-flex items-center gap-1 rounded-lg bg-[#0C831F] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#096A19]"
                           >
-                            <CheckCircle2 className="h-3 w-3" /> Verify ₹500 Payment & Grant Permission
+                            <CheckCircle2 className="h-3 w-3" /> Verify{" "}
+                            {formatPrice(
+                              s.registrationFeeAmount || appConfig.sellerRegistrationFee
+                            )}{" "}
+                            Payment &amp; Grant Permission
                           </button>
                           <button
                             type="button"

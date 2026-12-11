@@ -202,7 +202,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     // Cross-tab sync so /admin and /seller edits reflect immediately across tabs
     const onStorage = (e: StorageEvent) => {
-      if (e.key === "omnimart_store_v6") {
+      if (e.key === "omnimart_store_v7") {
         setSnapshot(loadStoreSnapshot());
       }
       if (e.key === "omnimart_cart_v1") {
@@ -235,12 +235,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const visibleProducts = useMemo(() => {
-    const activeSellerIds = new Set(
-      snapshot.sellers.filter((s) => s.status === "active").map((s) => s.id)
-    );
-    return snapshot.products.filter(
-      (p) => p.isActive && activeSellerIds.has(p.sellerId)
-    );
+    const sellerMap = new Map(snapshot.sellers.map((s) => [s.id, s]));
+    return snapshot.products.filter((p) => {
+      if (!p.isActive) return false;
+      const seller = sellerMap.get(p.sellerId);
+      // If product belongs to an existing seller, require seller.status === "active"
+      if (seller) return seller.status === "active";
+      // Platform-owned or unlinked products render cleanly under main store name
+      return true;
+    });
   }, [snapshot.products, snapshot.sellers]);
 
   const getEffectiveCommissionPct = useCallback(
