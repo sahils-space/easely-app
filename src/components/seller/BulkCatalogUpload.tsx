@@ -76,6 +76,46 @@ export function BulkCatalogUpload({
   const [publishNotice, setPublishNotice] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
+  const handleLoadSampleRows = () => {
+    setParseErrors([]);
+    setPublishNotice(null);
+    setRows([
+      {
+        rowId: `sample-${Date.now()}-1`,
+        title: "Kashmiri Saffron Kahwa Mix",
+        categorySlug: "snacks-drinks",
+        mrp: 350,
+        sellingPrice: 299,
+        stock: 40,
+        variant: "200 g Pack",
+        description: "Authentic saffron green tea blend with almonds & cardamom.",
+        imageUrl: "",
+      },
+      {
+        rowId: `sample-${Date.now()}-2`,
+        title: "Organic Walnut Kernels",
+        categorySlug: "groceries",
+        mrp: 650,
+        sellingPrice: 549,
+        stock: 25,
+        variant: "500 g Vacuum Pack",
+        description: "Fresh hand-cracked Kashmir walnut halves.",
+        imageUrl: "",
+      },
+      {
+        rowId: `sample-${Date.now()}-3`,
+        title: "USB-C 30W Mini Fast Charger",
+        categorySlug: "electronics",
+        mrp: 999,
+        sellingPrice: 699,
+        stock: 30,
+        variant: "30W White",
+        description: "Compact PD fast charger for phones and earbuds.",
+        imageUrl: "",
+      },
+    ]);
+  };
+
   const handleDownloadTemplate = () => {
     const header =
       "title,category,mrp,selling_price,stock,variant,description,image_url";
@@ -292,13 +332,22 @@ export function BulkCatalogUpload({
             Upload a CSV or JSON catalog, adjust MRP &amp; Selling Prices, preview your 5% fee / 95% net payout, and publish.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleDownloadTemplate}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#2874F0] bg-[#EFF6FF] px-4 py-2 text-xs font-extrabold text-[#2874F0] hover:bg-[#DBEAFE]"
-        >
-          <Download className="h-4 w-4" /> Download CSV Template
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleLoadSampleRows}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#0C831F] bg-[#ECFDF5] px-4 py-2 text-xs font-extrabold text-[#0C831F] hover:bg-[#D1FAE5]"
+          >
+            <FileSpreadsheet className="h-4 w-4" /> Load 3 Sample Rows
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadTemplate}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#2874F0] bg-[#EFF6FF] px-4 py-2 text-xs font-extrabold text-[#2874F0] hover:bg-[#DBEAFE]"
+          >
+            <Download className="h-4 w-4" /> Download CSV Template
+          </button>
+        </div>
       </div>
 
       {/* Dropzone */}

@@ -172,15 +172,20 @@ export async function POST(req: NextRequest) {
   try {
     const snap = (await req.json()) as StoreSnapshot;
 
-    const upsert = (table: string, rows: unknown[]) =>
-      rows.length === 0
-        ? Promise.resolve()
-        : sbFetch(env.url, env.serviceKey, table, {
-            method: "POST",
-            headers: { Prefer: "resolution=merge-duplicates" },
-            body: JSON.stringify(rows),
-          });
+    const upsert = async (table: string, rows: unknown[]) => {
+      if (rows.length === 0) return;
+      const r = await sbFetch(env.url, env.serviceKey, table, {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates" },
+        body: JSON.stringify(rows),
+      });
+      if (!r.ok) {
+        const msg = await r.text();
+        throw new Error(`${table}: ${msg}`);
+      }
+    };
 
+    // 1. Parent tables first (foreign key order)
     await Promise.all([
       upsert(
         "categories",
@@ -221,6 +226,10 @@ export async function POST(req: NextRequest) {
           joined_at: s.joinedAt,
         }))
       ),
+    ]);
+
+    // 2. Child tables after categories & sellers exist
+    await Promise.all([
       upsert(
         "products",
         snap.products.map((p) => ({
@@ -267,6 +276,10 @@ export async function POST(req: NextRequest) {
           timeline: o.timeline,
         }))
       ),
+    ]);
+
+    // 3. Ledger & reports referencing orders/products
+    await Promise.all([
       upsert(
         "payout_ledger",
         snap.payoutLedger.map((p) => ({
@@ -302,7 +315,10 @@ export async function POST(req: NextRequest) {
     ]);
 
     return NextResponse.json({ ok: true });
-  } catch {
-    return NextResponse.json({ ok: false }, { status: 500 });
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : "Sync failed" },
+      { status: 500 }
+    );
   }
 }

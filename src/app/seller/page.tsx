@@ -33,6 +33,7 @@ import {
   RazorpaySuccessPayload,
 } from "@/components/payments/RazorpayCheckoutModal";
 import { BulkCatalogUpload } from "@/components/seller/BulkCatalogUpload";
+import { resizeImageToDataUrl } from "@/lib/imageUpload";
 
 type SellerTab = "overview" | "products" | "upload" | "orders" | "payouts";
 type SellerOrderFilter =
@@ -91,6 +92,7 @@ export default function SellerHubPage() {
   const [pMrp, setPMrp] = useState("599");
   const [pStock, setPStock] = useState("25");
   const [pDesc, setPDesc] = useState("");
+  const [pImage, setPImage] = useState("");
   const [priceError, setPriceError] = useState<string | null>(null);
 
   const currentSeller = useMemo(
@@ -260,6 +262,7 @@ export default function SellerHubPage() {
     setPMrp("599");
     setPStock("25");
     setPDesc("");
+    setPImage("");
     setPriceError(null);
   };
 
@@ -275,6 +278,7 @@ export default function SellerHubPage() {
     setPMrp(String(p.variants[0]?.mrp ?? 0));
     setPStock(String(p.variants[0]?.stock ?? 0));
     setPDesc(p.description);
+    setPImage(p.images[0] ?? "");
     setPriceError(null);
   };
 
@@ -312,8 +316,9 @@ export default function SellerHubPage() {
     if (variants.length > 0) variants[0] = firstVar;
     else variants.push(firstVar);
 
-    const images =
-      editing.images.length > 0
+    const images = pImage.trim()
+      ? [pImage.trim()]
+      : editing.images.length > 0
         ? editing.images
         : buildProductGallery({
             title: pTitle.trim(),
@@ -962,6 +967,42 @@ export default function SellerHubPage() {
                   onChange={(e) => setPBrand(e.target.value)}
                   className="h-10 w-full rounded-xl border border-[#E5E7EB] px-3"
                 />
+              </div>
+
+              <div className="sm:col-span-2 space-y-2">
+                <label className="block font-bold text-[#6B7280]">
+                  Product Photo (Upload Image or Paste URL)
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  {pImage && (
+                    <img
+                      src={pImage}
+                      alt="Preview"
+                      className="h-12 w-12 rounded-xl border border-[#E5E7EB] object-cover"
+                    />
+                  )}
+                  <label className="cursor-pointer rounded-xl border border-[#2874F0] bg-[#EFF6FF] px-3 py-2 font-bold text-[#2874F0] hover:bg-[#DBEAFE]">
+                    Upload Photo
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        const dataUrl = await resizeImageToDataUrl(f);
+                        setPImage(dataUrl);
+                      }}
+                    />
+                  </label>
+                  <input
+                    type="text"
+                    value={pImage}
+                    onChange={(e) => setPImage(e.target.value)}
+                    placeholder="Or paste image URL (https://...)"
+                    className="h-9 flex-1 min-w-[160px] rounded-xl border border-[#E5E7EB] px-3"
+                  />
+                </div>
               </div>
 
               {priceError && (
