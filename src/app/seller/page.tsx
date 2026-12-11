@@ -37,6 +37,7 @@ import {
 } from "@/components/payments/RazorpayCheckoutModal";
 import { BulkCatalogUpload } from "@/components/seller/BulkCatalogUpload";
 import { resizeImageToDataUrl } from "@/lib/imageUpload";
+import { EmailOtpGoogleAuth } from "@/components/auth/EmailOtpGoogleAuth";
 
 type SellerTab = "overview" | "products" | "upload" | "orders" | "payouts";
 type SellerOrderFilter =
@@ -579,30 +580,58 @@ export default function SellerHubPage() {
               </div>
             </form>
           ) : (
-            <form onSubmit={handleSellerSignIn} className="space-y-3 text-xs">
-              <div>
-                <label className="mb-1 block font-bold text-[#6B7280]">
-                  Registered Phone or Email
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={signInIdentifier}
-                  onChange={(e) => setSignInIdentifier(e.target.value)}
-                  placeholder="Enter your store phone or email"
-                  className="h-10 w-full rounded-xl border border-[#E5E7EB] px-3 font-medium"
-                />
-              </div>
-              {signInError && (
-                <p className="font-semibold text-red-600">{signInError}</p>
-              )}
-              <button
-                type="submit"
-                className="h-10 rounded-xl bg-[#2874F0] px-6 font-extrabold text-white hover:bg-[#1D4ED8]"
+            <div className="space-y-4">
+              <EmailOtpGoogleAuth
+                nextPath="/seller"
+                title="Seller Sign-In with Google or Email OTP"
+                subtitle="Sign in with your registered seller email (e.g. sahilsspace20@gmail.com) via Google or 6-digit Email OTP."
+                onVerified={(user) => {
+                  const cleanEmail = user.email.trim().toLowerCase();
+                  const match = sellers.find(
+                    (s) => s.email.toLowerCase() === cleanEmail
+                  );
+                  if (!match) {
+                    setSignInError(
+                      `No seller account found for "${cleanEmail}". Apply as a New Seller (${formatPrice(appConfig.sellerRegistrationFee)}) or contact ${appConfig.supportPhone}.`
+                    );
+                    return;
+                  }
+                  setSignInError("");
+                  selectSellerSession(match.id);
+                }}
+              />
+
+              <form
+                onSubmit={handleSellerSignIn}
+                className="space-y-3 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3 text-xs"
               >
-                Access My Seller Store
-              </button>
-            </form>
+                <div>
+                  <label className="mb-1 block font-bold text-[#6B7280]">
+                    Or Quick Sign-In with Registered Phone / Email
+                  </label>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      type="text"
+                      required
+                      value={signInIdentifier}
+                      onChange={(e) => setSignInIdentifier(e.target.value)}
+                      placeholder="Enter your store phone or email"
+                      className="h-10 flex-1 rounded-xl border border-[#E5E7EB] bg-white px-3 font-medium"
+                    />
+                    <button
+                      type="submit"
+                      className="h-10 rounded-xl bg-[#2874F0] px-5 font-extrabold text-white hover:bg-[#1D4ED8]"
+                    >
+                      Access My Seller Store
+                    </button>
+                  </div>
+                </div>
+              </form>
+
+              {signInError && (
+                <p className="text-xs font-semibold text-red-600">{signInError}</p>
+              )}
+            </div>
           )}
 
           {/* Support Contact Bar */}

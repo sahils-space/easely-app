@@ -15,6 +15,7 @@ import {
 import { appConfig, formatPrice } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
 import { ProductCard } from "@/components/product/ProductCard";
+import { EmailOtpGoogleAuth } from "@/components/auth/EmailOtpGoogleAuth";
 
 export default function AccountPage() {
   const router = useRouter();
@@ -87,14 +88,14 @@ export default function AccountPage() {
             </div>
           </div>
         ) : (
-          <form onSubmit={handleLogin} className="space-y-3">
+          <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h1 className="text-lg font-extrabold text-[#111827]">
                   Sign in to {appConfig.appName}
                 </h1>
                 <p className="text-xs text-[#6B7280]">
-                  Quick phone/email sign-in to sync orders & saved addresses
+                  Sign in with Google or Email OTP to sync orders & saved addresses
                 </p>
               </div>
               <Link
@@ -104,36 +105,55 @@ export default function AccountPage() {
                 <Store className="h-4 w-4" /> Open Seller Hub
               </Link>
             </div>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
-              <input
-                type="text"
-                placeholder="Full Name"
-                value={nameInput}
-                onChange={(e) => setNameInput(e.target.value)}
-                className="h-10 rounded-xl border border-[#E5E7EB] px-3 text-xs font-medium"
-              />
-              <input
-                type="tel"
-                placeholder="Phone Number"
-                value={phoneInput}
-                onChange={(e) => setPhoneInput(e.target.value)}
-                className="h-10 rounded-xl border border-[#E5E7EB] px-3 text-xs font-medium"
-              />
-              <input
-                type="email"
-                placeholder="Email"
-                value={emailInput}
-                onChange={(e) => setEmailInput(e.target.value)}
-                className="h-10 rounded-xl border border-[#E5E7EB] px-3 text-xs font-medium"
-              />
-              <button
-                type="submit"
-                className="h-10 rounded-xl bg-[#0C831F] text-xs font-extrabold text-white hover:bg-[#096A19]"
+
+            <EmailOtpGoogleAuth
+              nextPath="/account"
+              defaultEmail={emailInput}
+              title="Verify with Google or Email OTP"
+              subtitle="Enter your Gmail or email address to receive a one-time code."
+              onVerified={(user) => {
+                loginCustomer(user.name, phoneInput, user.email);
+              }}
+            />
+
+            <details className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3">
+              <summary className="cursor-pointer text-xs font-bold text-[#6B7280]">
+                Or quick phone/name sign-in
+              </summary>
+              <form
+                onSubmit={handleLogin}
+                className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-4"
               >
-                Continue
-              </button>
-            </div>
-          </form>
+                <input
+                  type="text"
+                  placeholder="Full Name"
+                  value={nameInput}
+                  onChange={(e) => setNameInput(e.target.value)}
+                  className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-medium"
+                />
+                <input
+                  type="tel"
+                  placeholder="Phone Number"
+                  value={phoneInput}
+                  onChange={(e) => setPhoneInput(e.target.value)}
+                  className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-medium"
+                />
+                <input
+                  type="email"
+                  placeholder="Email"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-medium"
+                />
+                <button
+                  type="submit"
+                  className="h-10 rounded-xl bg-[#0C831F] text-xs font-extrabold text-white hover:bg-[#096A19]"
+                >
+                  Continue
+                </button>
+              </form>
+            </details>
+          </div>
         )}
       </div>
 
