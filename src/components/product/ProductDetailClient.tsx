@@ -195,7 +195,7 @@ export function ProductDetailClient({ slug }: { slug: string }) {
               src={product.images[selectedImageIdx] ?? product.images[0]}
               alt={product.title}
               onError={(e) => {
-                e.currentTarget.src = "/images/products/fallback.svg";
+                e.currentTarget.src = "/images/products/kashmiri-red-apples.jpg";
               }}
               style={
                 is3dMode

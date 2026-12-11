@@ -13,7 +13,7 @@ import {
 } from "@/data/seedData";
 import { CartItem, StoreSnapshot } from "@/types/store";
 
-const STORAGE_KEY = "omnimart_store_v7";
+const STORAGE_KEY = "omnimart_store_v8";
 const CART_KEY = "omnimart_cart_v1";
 const COUPON_KEY = "omnimart_active_coupon_v1";
 

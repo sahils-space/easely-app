@@ -258,11 +258,88 @@ export const SEED_BANNERS: HeroBanner[] = [
 ];
 
 
-const PRODUCT_PHOTO_MAP: Record<string, string> = {
-  "prod-15": "/images/products/prod-15.png",
-};
+function makeSeedProduct(
+  idx: number,
+  slug: string,
+  title: string,
+  brand: string,
+  categorySlug: CategorySlug,
+  subcategory: string,
+  variantLabel: string,
+  mrp: number,
+  price: number,
+  description: string,
+  quickDelivery: boolean
+): Product {
+  const id = `prod-${idx}`;
+  return {
+    id,
+    slug,
+    sellerId: "seller-sahil",
+    title,
+    brand,
+    categorySlug,
+    subcategory,
+    description,
+    highlights: [
+      "100% Genuine & Quality Checked",
+      "Fast Dispatch & Easy Returns",
+      "Official Verified Seller",
+    ],
+    specs: {
+      Brand: brand,
+      Pack: variantLabel,
+      Category: subcategory,
+    },
+    images: [`/images/products/${slug}.jpg`],
+    variants: [
+      {
+        id: `${id}-v1`,
+        label: variantLabel,
+        price,
+        mrp,
+        stock: 35,
+      },
+    ],
+    rating: 4.7,
+    reviewCount: 28 + idx * 3,
+    reviews: [],
+    tags: idx <= 8 ? ["trending", "bestseller"] : ["trending"],
+    quickDelivery,
+    isActive: true,
+    createdAt: "2026-12-11",
+  };
+}
 
-export const SEED_PRODUCTS: Product[] = [];
+export const SEED_PRODUCTS: Product[] = [
+  makeSeedProduct(1, "kashmiri-red-apples", "Kashmiri Red Apples", "Valley Orchard", "groceries", "Fresh Fruits", "1 kg", 180, 140, "Crisp, hand-picked Grade-A Kashmiri apples, fresh from orchard.", true),
+  makeSeedProduct(2, "whole-wheat-chakki-atta", "Whole Wheat Chakki Atta", "Aashirvaad", "groceries", "Atta & Flour", "5 kg", 295, 249, "Stone-ground 100% whole wheat flour for soft rotis.", true),
+  makeSeedProduct(3, "aged-basmati-rice", "Aged Basmati Rice", "Daawat", "groceries", "Rice & Grains", "1 kg", 160, 129, "Extra-long grain aromatic basmati rice, aged for fluffiness.", true),
+  makeSeedProduct(4, "cold-pressed-mustard-oil", "Cold-Pressed Mustard Oil", "Fortune", "groceries", "Oil & Ghee", "1 Litre", 220, 185, "Pure kachi ghani mustard oil for rich traditional cooking.", true),
+
+  makeSeedProduct(5, "kashmiri-kahwa-green-tea", "Kashmiri Kahwa Green Tea", "Kashmir Brew", "snacks-drinks", "Tea & Coffee", "100 g", 299, 229, "Aromatic green tea blended with saffron, cardamom, and cinnamon.", true),
+  makeSeedProduct(6, "roasted-salted-almonds", "Roasted Salted Almonds", "NutriHarvest", "snacks-drinks", "Dry Fruits", "250 g", 350, 279, "Crunchy California almonds lightly roasted with sea salt.", true),
+  makeSeedProduct(7, "instant-classic-coffee-jar", "Instant Classic Coffee Jar", "Nescafe", "snacks-drinks", "Tea & Coffee", "100 g", 320, 265, "Rich, smooth 100% pure instant coffee granules.", true),
+
+  makeSeedProduct(8, "tws-wireless-earbuds-pro", "TWS Wireless Earbuds Pro", "SoundCore", "electronics", "Audio", "Matte Black", 1999, 999, "Bluetooth 5.3 earbuds with 30-hour battery life and fast USB-C charging.", false),
+  makeSeedProduct(9, "20w-usb-c-fast-charger-cable", "20W USB-C Fast Charger & Cable", "VoltCharge", "electronics", "Chargers", "White", 899, 499, "Compact PD fast wall adapter with braided Type-C cable.", true),
+  makeSeedProduct(10, "10000mah-slim-power-bank", "10000mAh Slim Power Bank", "Anker", "electronics", "Power Banks", "Midnight Blue", 1499, 899, "Dual-output pocket power bank with fast charging protection.", false),
+
+  makeSeedProduct(11, "classic-cotton-pullover-hoodie", "Classic Cotton Pullover Hoodie", "UrbanLoom", "fashion", "Winterwear", "Black • L", 1299, 799, "Heavyweight 320 GSM fleece-lined everyday hoodie.", false),
+  makeSeedProduct(12, "lightweight-running-sneakers", "Lightweight Running Sneakers", "AeroStride", "fashion", "Footwear", "White/Grey • UK 8", 1999, 1199, "Breathable mesh upper with cushioned EVA sole for daily wear.", false),
+  makeSeedProduct(13, "everyday-laptop-backpack-28l", "Everyday Laptop Backpack (28L)", "Wildcraft", "fashion", "Bags & Backpacks", "Charcoal Grey", 1499, 849, "Water-resistant 15.6-inch laptop backpack with padded straps.", false),
+
+  makeSeedProduct(14, "insulated-stainless-steel-flask", "Insulated Stainless Steel Flask", "Milton", "home-kitchen", "Bottles & Flasks", "1000 ml", 799, 499, "Double-wall vacuum flask keeps water hot or cold for 24 hours.", true),
+  makeSeedProduct(15, "ceramic-coffee-mug-set", "Ceramic Coffee Mug Set", "CraftHome", "home-kitchen", "Drinkware", "Set of 2", 499, 329, "Minimal matte ceramic mugs, microwave and dishwasher safe.", true),
+
+  makeSeedProduct(16, "hydrating-aloe-vera-face-wash", "Hydrating Aloe Vera Face Wash", "Botanica", "personal-care", "Skincare", "150 ml", 249, 179, "Gentle sulphate-free daily cleanser for fresh, clear skin.", true),
+  makeSeedProduct(17, "herbal-anti-dandruff-shampoo", "Herbal Anti-Dandruff Shampoo", "HerbPure", "personal-care", "Hair Care", "340 ml", 340, 249, "Nourishing tea-tree and rosemary formula for healthy scalp.", true),
+
+  makeSeedProduct(18, "spiral-a4-notebooks-set-of-6", "Spiral A4 Notebooks (Set of 6)", "Classmate", "books", "Notebooks", "300 Pages Each", 660, 499, "Thick 70 GSM smooth paper with durable spiral binding.", true),
+  makeSeedProduct(19, "atomic-habits-paperback", "Atomic Habits Paperback", "Random House", "books", "Self-Help", "English Edition", 499, 249, "Bestselling practical guide to building good habits and breaking bad ones.", true),
+
+  makeSeedProduct(20, "anti-slip-yoga-exercise-mat", "Anti-Slip Yoga & Exercise Mat", "Boldfit", "sports-toys", "Fitness", "6mm • Teal", 899, 549, "High-density TPE exercise mat with carry strap.", false),
+];
 
 export const SEED_REPORTS: ProductReport[] = [];
 

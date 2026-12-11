@@ -66,7 +66,7 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
             src={product.images[0]}
             alt={product.title}
             onError={(e) => {
-              e.currentTarget.src = "/images/products/fallback.svg";
+              e.currentTarget.src = "/images/products/kashmiri-red-apples.jpg";
             }}
             className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
           />

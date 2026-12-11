@@ -101,7 +101,7 @@ export function HeroCarousel() {
                 src={p.images[0]}
                 alt={p.title}
                 onError={(e) => {
-                  e.currentTarget.src = "/images/products/fallback.svg";
+                  e.currentTarget.src = "/images/products/kashmiri-red-apples.jpg";
                 }}
                 className="h-20 w-full rounded-xl object-cover"
               />

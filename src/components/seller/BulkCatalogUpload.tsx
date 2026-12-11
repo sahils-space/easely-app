@@ -218,7 +218,7 @@ export function BulkCatalogUpload({
       images:
         images.length > 0
           ? images
-          : ["/images/products/prod-1.jpg"],
+          : ["/images/products/kashmiri-red-apples.jpg"],
     };
   };
 
@@ -251,7 +251,7 @@ export function BulkCatalogUpload({
         images:
           r.images.length > 0
             ? r.images
-            : ["/images/products/prod-1.jpg"],
+            : ["/images/products/kashmiri-red-apples.jpg"],
         variants: [
           {
             id: `${id}-v1`,
@@ -320,7 +320,7 @@ export function BulkCatalogUpload({
         stock: 40,
         variant: "200 g Pack",
         description: "Authentic saffron green tea blend with almonds & cardamom.",
-        images: ["/images/products/prod-30.jpg"],
+        images: ["/images/products/instant-classic-coffee-jar.jpg"],
       },
       {
         rowId: `sample-${Date.now()}-2`,
@@ -332,7 +332,7 @@ export function BulkCatalogUpload({
         stock: 25,
         variant: "500 g Vacuum Pack",
         description: "Fresh hand-cracked Kashmir walnut halves.",
-        images: ["/images/products/prod-2.jpg"],
+        images: ["/images/products/kashmiri-red-apples.jpg"],
       },
       {
         rowId: `sample-${Date.now()}-3`,
@@ -344,7 +344,7 @@ export function BulkCatalogUpload({
         stock: 30,
         variant: "30W White",
         description: "Compact PD fast charger for phones and earbuds.",
-        images: ["/images/products/prod-8.jpg"],
+        images: ["/images/products/20w-usb-c-fast-charger-cable.jpg"],
       },
     ]);
   };
@@ -936,7 +936,7 @@ export function BulkCatalogUpload({
                       className="flex items-center gap-3 rounded-xl border border-[#E5E7EB] p-2.5 text-xs"
                     >
                       <img
-                        src={item.images[0] || "/images/products/prod-1.jpg"}
+                        src={item.images[0] || "/images/products/kashmiri-red-apples.jpg"}
                         alt={item.title}
                         className="h-12 w-12 shrink-0 rounded-lg border border-[#E5E7EB] object-contain p-0.5"
                       />
