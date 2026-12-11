@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { appConfig, formatPrice } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
+import { ordersService } from "@/services/ordersService";
 import { OrderStatus } from "@/types/store";
 
 const STEPS: OrderStatus[] = [
@@ -26,9 +27,12 @@ export default function OrderTrackingPage() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const isNewlyPlaced = searchParams.get("placed") === "1";
-  const { orders } = useStore();
+  const { orders, customer } = useStore();
 
-  const order = orders.find((o) => o.id === params.id);
+  const rawOrder = orders.find((o) => o.id === params.id);
+  const order = ordersService.canViewOrder(rawOrder, customer)
+    ? rawOrder
+    : undefined;
 
   if (!order) {
     return (

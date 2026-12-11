@@ -107,10 +107,21 @@ export async function GET() {
           fulfillmentRate: Number(s.fulfillment_rate ?? 100),
           joinedAt: String(s.joined_at ?? ""),
         })),
-        orders: (orders as Array<Record<string, unknown>>).map((o) => ({
-          id: o.id,
-          customerId: o.customer_id,
-          customerName: o.customer_name,
+        orders: (orders as Array<Record<string, unknown>>).map((o) => {
+          const cid = String(o.customer_id ?? "");
+          const addr = (o.address ?? {}) as Record<string, unknown>;
+          const inferredEmail =
+            typeof addr._customerEmail === "string"
+              ? addr._customerEmail
+              : cid.startsWith("user:")
+                ? cid.slice(5)
+                : "";
+          return {
+            id: o.id,
+            customerId: o.customer_id,
+            customerUserId: cid,
+            customerEmail: inferredEmail || undefined,
+            customerName: o.customer_name,
           customerPhone: o.customer_phone,
           address: o.address,
           items: o.items ?? [],
@@ -127,7 +138,8 @@ export async function GET() {
           deliverySlot: o.delivery_slot,
           timeline: o.timeline ?? [],
           createdAt: String(o.created_at ?? ""),
-        })),
+          };
+        }),
         payoutLedger: (payoutLedger as Array<Record<string, unknown>>).map((p) => ({
           id: p.id,
           orderId: p.order_id,
@@ -257,10 +269,12 @@ export async function POST(req: NextRequest) {
         "orders",
         snap.orders.map((o) => ({
           id: o.id,
-          customer_id: o.customerId,
+          customer_id: o.customerUserId || o.customerId,
           customer_name: o.customerName,
           customer_phone: o.customerPhone,
-          address: o.address,
+          address: o.customerEmail
+            ? { ...o.address, _customerEmail: o.customerEmail }
+            : o.address,
           items: o.items,
           subtotal: o.subtotal,
           product_discount: o.productDiscount,

@@ -226,6 +226,8 @@ export interface OrderTimelineStep {
 export interface Order {
   id: string;
   customerId: string;
+  customerUserId?: string;
+  customerEmail?: string;
   customerName: string;
   customerPhone: string;
   address: Address;
@@ -255,6 +257,17 @@ export interface CustomerProfile {
   wishlist: string[];
   recentlyViewed: string[];
   recentSearches: string[];
+}
+
+export interface CustomerAccountVault {
+  name: string;
+  phone: string;
+  email: string;
+  addresses: Address[];
+  wishlist: string[];
+  recentlyViewed: string[];
+  recentSearches: string[];
+  cart: CartItem[];
 }
 
 export interface StoreSnapshot {

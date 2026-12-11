@@ -21,7 +21,7 @@ export default function AccountPage() {
   const router = useRouter();
   const {
     customer,
-    orders,
+    userOrders,
     products,
     loginCustomer,
     logoutCustomer,
@@ -44,7 +44,7 @@ export default function AccountPage() {
   };
 
   const handleReorder = (orderId: string) => {
-    const order = orders.find((o) => o.id === orderId);
+    const order = userOrders.find((o) => o.id === orderId);
     if (!order) return;
     for (const item of order.items) {
       addToCart(item.productId, item.variantId, item.quantity);
@@ -160,9 +160,21 @@ export default function AccountPage() {
       {/* Tabs */}
       <div className="flex gap-2 overflow-x-auto">
         {[
-          { id: "orders" as const, label: `My Orders (${orders.length})`, icon: Package },
-          { id: "wishlist" as const, label: `Wishlist (${wishlistProducts.length})`, icon: Heart },
-          { id: "addresses" as const, label: `Saved Addresses (${customer.addresses.length})`, icon: MapPin },
+          {
+            id: "orders" as const,
+            label: `My Orders (${customer.isLoggedIn ? userOrders.length : 0})`,
+            icon: Package,
+          },
+          {
+            id: "wishlist" as const,
+            label: `Wishlist (${customer.isLoggedIn ? wishlistProducts.length : 0})`,
+            icon: Heart,
+          },
+          {
+            id: "addresses" as const,
+            label: `Saved Addresses (${customer.isLoggedIn ? customer.addresses.length : 0})`,
+            icon: MapPin,
+          },
         ].map((t) => {
           const Icon = t.icon;
           return (
@@ -184,9 +196,38 @@ export default function AccountPage() {
       </div>
 
       {/* Tab Content */}
-      {tab === "orders" && (
-        <div className="space-y-3">
-          {orders.map((order) => (
+      {!customer.isLoggedIn ? (
+        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center">
+          <Package className="mx-auto h-8 w-8 text-[#9CA3AF]" />
+          <h2 className="mt-2 text-sm font-extrabold text-[#111827]">
+            Sign in to view your orders, wishlist &amp; saved addresses
+          </h2>
+          <p className="mt-1 text-xs text-[#6B7280]">
+            Your order history is strictly private to your signed-in email account.
+          </p>
+        </div>
+      ) : (
+        <>
+          {tab === "orders" && (
+            <div className="space-y-3">
+              {userOrders.length === 0 ? (
+                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center">
+                  <Package className="mx-auto h-8 w-8 text-[#9CA3AF]" />
+                  <p className="mt-2 text-sm font-extrabold text-[#111827]">
+                    No orders yet for {customer.email || customer.name}
+                  </p>
+                  <p className="mt-1 text-xs text-[#6B7280]">
+                    Orders you place while signed in with this account will appear here.
+                  </p>
+                  <Link
+                    href="/"
+                    className="mt-4 inline-block rounded-xl bg-[#0C831F] px-5 py-2 text-xs font-extrabold text-white"
+                  >
+                    Start Shopping
+                  </Link>
+                </div>
+              ) : (
+                userOrders.map((order) => (
             <div
               key={order.id}
               className="rounded-2xl border border-[#E5E7EB] bg-white p-4 space-y-3"
@@ -232,7 +273,8 @@ export default function AccountPage() {
                 </div>
               </div>
             </div>
-          ))}
+          ))
+              )}
         </div>
       )}
 
@@ -269,6 +311,8 @@ export default function AccountPage() {
             </div>
           ))}
         </div>
+      )}
+        </>
       )}
     </div>
   );

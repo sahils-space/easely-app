@@ -269,26 +269,12 @@ export const SEED_REPORTS: ProductReport[] = [];
 export const SEED_PAYOUT_LEDGER: PayoutLedgerEntry[] = [];
 
 export const SEED_CUSTOMER: CustomerProfile = {
-  id: "cust-demo-1",
-  name: "Sahil Zahoor",
-  phone: "9876543210",
-  email: "sahil@example.com",
+  id: "guest",
+  name: "",
+  phone: "",
+  email: "",
   isLoggedIn: false,
-  addresses: [
-    {
-      id: "addr-1",
-      fullName: "Sahil Zahoor",
-      phone: "9876543210",
-      houseFlat: "House 14, Chinar Enclave",
-      streetArea: "Main Market Road",
-      landmark: "Near Degree College",
-      town: "Pattan",
-      district: "Baramulla",
-      pincode: "193121",
-      type: "Home",
-      isDefault: true,
-    },
-  ],
+  addresses: [],
   wishlist: [],
   recentlyViewed: [],
   recentSearches: [],

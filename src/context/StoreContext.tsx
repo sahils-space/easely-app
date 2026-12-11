@@ -11,6 +11,7 @@ import {
   saveCart,
   saveStoreSnapshot,
 } from "@/services/storeService";
+import { ordersService } from "@/services/ordersService";
 import {
   Address,
   CartItem,
@@ -54,6 +55,7 @@ interface StoreContextValue {
   coupons: Coupon[];
   banners: HeroBanner[];
   orders: Order[];
+  userOrders: Order[];
   sellers: Seller[];
   commissionConfig: CommissionConfig;
   payoutLedger: PayoutLedgerEntry[];
@@ -80,7 +82,7 @@ interface StoreContextValue {
   toggleWishlist: (productId: string) => void;
   recordRecentlyViewed: (productId: string) => void;
   recordSearch: (query: string) => void;
-  loginCustomer: (name: string, phone: string, email: string) => void;
+  loginCustomer: (name: string, phone: string, email: string, userId?: string) => void;
   logoutCustomer: () => void;
   addAddress: (address: Omit<Address, "id">) => Address;
   placeOrder: (params: {
@@ -215,6 +217,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener("storage", onStorage);
     };
   }, []);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    const key = ordersService.getAccountVaultKey(snapshot.customer);
+    if (!key) return;
+    ordersService.saveUserVault(key, {
+      name: snapshot.customer.name,
+      phone: snapshot.customer.phone,
+      email: snapshot.customer.email,
+      addresses: snapshot.customer.addresses,
+      wishlist: snapshot.customer.wishlist,
+      recentlyViewed: snapshot.customer.recentlyViewed,
+      recentSearches: snapshot.customer.recentSearches,
+      cart,
+    });
+  }, [cart, isHydrated, snapshot.customer]);
 
   const updateSnapshot = useCallback((updater: (prev: StoreSnapshot) => StoreSnapshot) => {
     setSnapshot((prev) => {
@@ -470,27 +488,88 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const loginCustomer = useCallback(
-    (name: string, phone: string, email: string) => {
+    (name: string, phone: string, email: string, userId?: string) => {
+      const cleanEmail = ordersService.normalizeEmail(email);
+      const cleanName = name.trim();
+      const cleanPhone = phone.trim();
+      const nextId = userId || ordersService.buildCustomerUserId(cleanEmail, cleanPhone);
+      const nextVaultKey = cleanEmail || nextId;
+
+      // Persist outgoing user's vault before switching
+      const prevKey = ordersService.getAccountVaultKey(snapshot.customer);
+      if (prevKey) {
+        ordersService.saveUserVault(prevKey, {
+          name: snapshot.customer.name,
+          phone: snapshot.customer.phone,
+          email: snapshot.customer.email,
+          addresses: snapshot.customer.addresses,
+          wishlist: snapshot.customer.wishlist,
+          recentlyViewed: snapshot.customer.recentlyViewed,
+          recentSearches: snapshot.customer.recentSearches,
+          cart,
+        });
+      }
+
+      const nextVault = ordersService.getUserVault(nextVaultKey);
+      const wasLoggedInAsSomeoneElse =
+        snapshot.customer.isLoggedIn && prevKey !== nextVaultKey;
+
       updateSnapshot((prev) => ({
         ...prev,
         customer: {
-          ...prev.customer,
-          name: name.trim() || prev.customer.name,
-          phone: phone.trim() || prev.customer.phone,
-          email: email.trim() || prev.customer.email,
+          id: nextId,
+          name: cleanName || nextVault?.name || cleanEmail.split("@")[0] || "Customer",
+          phone: cleanPhone || nextVault?.phone || "",
+          email: cleanEmail || nextVault?.email || "",
           isLoggedIn: true,
+          addresses: nextVault?.addresses ?? [],
+          wishlist: nextVault?.wishlist ?? [],
+          recentlyViewed: nextVault?.recentlyViewed ?? [],
+          recentSearches: nextVault?.recentSearches ?? [],
         },
       }));
+
+      if (nextVault) {
+        setCart(nextVault.cart ?? []);
+      } else if (wasLoggedInAsSomeoneElse) {
+        setCart([]);
+      }
+      setAppliedCouponCode(null); saveAppliedCoupon(null);
     },
-    [updateSnapshot]
+    [cart, snapshot.customer, updateSnapshot]
   );
 
   const logoutCustomer = useCallback(() => {
+    const prevKey = ordersService.getAccountVaultKey(snapshot.customer);
+    if (prevKey) {
+      ordersService.saveUserVault(prevKey, {
+        name: snapshot.customer.name,
+        phone: snapshot.customer.phone,
+        email: snapshot.customer.email,
+        addresses: snapshot.customer.addresses,
+        wishlist: snapshot.customer.wishlist,
+        recentlyViewed: snapshot.customer.recentlyViewed,
+        recentSearches: snapshot.customer.recentSearches,
+        cart,
+      });
+    }
     updateSnapshot((prev) => ({
       ...prev,
-      customer: { ...prev.customer, isLoggedIn: false },
+      customer: {
+        id: "guest",
+        name: "",
+        phone: "",
+        email: "",
+        isLoggedIn: false,
+        addresses: [],
+        wishlist: [],
+        recentlyViewed: [],
+        recentSearches: [],
+      },
     }));
-  }, [updateSnapshot]);
+    setCart([]);
+    setAppliedCouponCode(null); saveAppliedCoupon(null);
+  }, [cart, snapshot.customer, updateSnapshot]);
 
   const addAddress = useCallback(
     (address: Omit<Address, "id">): Address => {
@@ -542,9 +621,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const now = new Date().toISOString();
       const randomNum = Math.floor(1000 + Math.random() * 9000);
       const orderId = `OM-2026-${randomNum}`;
+      const ownerEmail = snapshot.customer.isLoggedIn
+        ? ordersService.normalizeEmail(snapshot.customer.email)
+        : "";
+      const ownerUserId = snapshot.customer.isLoggedIn
+        ? snapshot.customer.id
+        : `guest:${address.phone || randomNum}`;
+
       const order: Order = {
         id: orderId,
-        customerId: snapshot.customer.id,
+        customerId: ownerUserId,
+        customerUserId: ownerUserId,
+        customerEmail: ownerEmail || undefined,
         customerName: address.fullName,
         customerPhone: address.phone,
         address,
@@ -637,6 +725,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }));
 
       clearCart();
+      if (typeof window !== "undefined") {
+        try {
+          sessionStorage.setItem("easely_last_placed_order", order.id);
+        } catch {
+          // ignore storage failures
+        }
+      }
       return order;
     },
     [
@@ -1130,6 +1225,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         coupons: snapshot.coupons,
         banners: snapshot.banners,
         orders: snapshot.orders,
+        userOrders: ordersService.getOrdersForUser(
+          snapshot.orders,
+          snapshot.customer
+        ),
         sellers: snapshot.sellers,
         commissionConfig: snapshot.commissionConfig,
         payoutLedger: snapshot.payoutLedger,
