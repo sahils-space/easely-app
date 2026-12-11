@@ -339,6 +339,55 @@ export const SEED_PRODUCTS: Product[] = [
   makeSeedProduct(19, "atomic-habits-paperback", "Atomic Habits Paperback", "Random House", "books", "Self-Help", "English Edition", 499, 249, "Bestselling practical guide to building good habits and breaking bad ones.", true),
 
   makeSeedProduct(20, "anti-slip-yoga-exercise-mat", "Anti-Slip Yoga & Exercise Mat", "Boldfit", "sports-toys", "Fitness", "6mm • Teal", 899, 549, "High-density TPE exercise mat with carry strap.", false),
+
+  // 40 Additional Products (21–60)
+  makeSeedProduct(21, "organic-honey-500g", "Himalayan Multiflora Honey", "Dabur", "groceries", "Honey & Spreads", "500 g Jar", 450, 349, "100% pure raw multiflora honey sourced from Himalayan valleys.", true),
+  makeSeedProduct(22, "tata-sampann-toor-dal", "Unpolished Toor Dal", "Tata Sampann", "groceries", "Pulses & Dal", "1 kg", 210, 175, "Protein-rich unpolished arhar/toor dal for everyday meals.", true),
+  makeSeedProduct(23, "pure-desi-cow-ghee", "Pure Desi Cow Ghee", "Amul", "groceries", "Oil & Ghee", "500 ml Jar", 499, 419, "Aromatic granular cow ghee made from fresh cream.", true),
+  makeSeedProduct(24, "kashmiri-saffron-threads", "Pampore Kashmiri Mongra Saffron", "Kashmir Crown", "groceries", "Spices", "1 g Pack", 550, 449, "Hand-harvested Grade-1 Pampore kesar threads for kahwa & desserts.", true),
+  makeSeedProduct(25, "farm-fresh-brown-eggs", "Farm Fresh Brown Eggs", "Eggoz", "groceries", "Dairy & Eggs", "Pack of 12", 140, 115, "Nutrient-rich protein-packed farm-fresh brown eggs.", true),
+
+  makeSeedProduct(26, "kashmiri-walnut-kernels", "Kashmiri Walnut Kernels (Akhrot Giri)", "Valley Orchard", "snacks-drinks", "Dry Fruits", "250 g", 399, 319, "Snow-white hand-cracked Kashmir walnut halves rich in Omega-3.", true),
+  makeSeedProduct(27, "dark-chocolate-bar-70", "Belgian 70% Dark Chocolate Bar", "Amul", "snacks-drinks", "Chocolates", "100 g", 250, 199, "Smooth intense 70% cocoa dark chocolate crafted with fine beans.", true),
+  makeSeedProduct(28, "baked-multigrain-chips", "Baked Multigrain Peri-Peri Chips", "Too Yumm", "snacks-drinks", "Chips & Namkeen", "150 g", 120, 89, "Crispy baked multigrain chips tossed in spicy peri-peri seasoning.", true),
+  makeSeedProduct(29, "cold-pressed-orange-juice", "100% Valencia Orange Juice", "Real Activ", "snacks-drinks", "Juices", "1 Litre", 160, 129, "No added sugar 100% pure fruit juice packed with Vitamin C.", true),
+  makeSeedProduct(30, "masala-chai-premix", "Assam Masala Chai Tea Leaves", "Wagh Bakri", "snacks-drinks", "Tea & Coffee", "250 g", 199, 159, "Strong Assam CTC tea blended with ginger, cardamom, and cloves.", true),
+
+  makeSeedProduct(31, "amoled-calling-smartwatch", "AMOLED Bluetooth Calling Smartwatch", "PulseFit", "electronics", "Smartwatches", "Jet Black", 3999, 1999, "1.43-inch AMOLED display with Bluetooth calling, SpO2 & 7-day battery.", false),
+  makeSeedProduct(32, "wireless-silent-mouse", "Ergonomic Wireless Silent Mouse", "Logitech", "electronics", "Accessories", "Graphite", 1199, 699, "Whisper-quiet clicks with 2.4GHz USB receiver and 18-month battery.", true),
+  makeSeedProduct(33, "mechanical-gaming-keyboard", "Compact RGB Mechanical Keyboard", "Redragon", "electronics", "Accessories", "TKL • Black", 2999, 1799, "Tactile blue switches with customizable RGB backlight and USB-C cable.", false),
+  makeSeedProduct(34, "portable-bluetooth-speaker", "16W Portable Bluetooth Speaker", "JBL", "electronics", "Audio", "Charcoal", 2499, 1399, "Punchy bass IPX7 waterproof wireless speaker with 12-hour playtime.", false),
+  makeSeedProduct(35, "aluminum-laptop-stand", "Foldable Aluminum Laptop Stand", "Portronics", "electronics", "Accessories", "Silver", 1299, 649, "6-angle ergonomic ventilated stand for 11 to 17-inch laptops.", true),
+
+  makeSeedProduct(36, "classic-polo-tshirt", "Pique Cotton Polo T-Shirt", "U.S. Polo", "fashion", "Topwear", "Navy Blue • M", 999, 599, "Breathable 100% combed cotton pique polo with ribbed collar.", false),
+  makeSeedProduct(37, "slim-fit-denim-jeans", "Slim Fit Stretch Denim Jeans", "Levi's", "fashion", "Bottomwear", "Indigo • 32", 1999, 1199, "Classic 5-pocket mid-rise stretch denim built for all-day comfort.", false),
+  makeSeedProduct(38, "polarized-aviator-sunglasses", "UV400 Polarized Sunglasses", "Vincent Chase", "fashion", "Accessories", "Matte Black", 1299, 699, "Scratch-resistant polarized lenses blocking 100% UVA & UVB rays.", true),
+  makeSeedProduct(39, "leather-bifold-wallet", "Genuine Leather Bifold Wallet", "WildHorn", "fashion", "Accessories", "Tan Brown", 999, 549, "RFID-protected slim leather wallet with 6 card slots and coin pocket.", true),
+  makeSeedProduct(40, "cotton-chino-shorts", "Stretch Cotton Chino Shorts", "UrbanLoom", "fashion", "Bottomwear", "Olive • L", 899, 549, "Soft enzyme-washed cotton twill shorts for summer & casual wear.", false),
+
+  makeSeedProduct(41, "electric-kettle-15l", "1.5L Stainless Steel Electric Kettle", "Prestige", "home-kitchen", "Appliances", "1500W • Silver", 1499, 899, "Auto shut-off cordless electric kettle for tea, coffee & instant noodles.", true),
+  makeSeedProduct(42, "non-stick-granite-frypan", "Non-Stick Granite Fry Pan", "Prestige", "home-kitchen", "Cookware", "24 cm", 1199, 749, "PFOA-free 5-layer granite coating with induction base and stay-cool handle.", false),
+  makeSeedProduct(43, "glass-airtight-storage-jars", "Borosilicate Glass Storage Jars", "Borosil", "home-kitchen", "Storage", "Set of 3", 899, 599, "Airtight wooden-lid glass containers for dry fruits, spices, and coffee.", true),
+  makeSeedProduct(44, "cotton-double-bedsheet", "300 TC Cotton Double Bedsheet", "Spaces", "home-kitchen", "Bedding", "King + 2 Pillow Covers", 1599, 999, "Soft breathable percale cotton bedsheet with matching pillow covers.", false),
+  makeSeedProduct(45, "led-study-desk-lamp", "Rechargeable LED Study Desk Lamp", "Philips", "home-kitchen", "Lighting", "3-Mode Touch", 999, 599, "Eye-care flicker-free flexible gooseneck desk lamp with USB charging.", true),
+
+  makeSeedProduct(46, "vitamin-c-face-serum", "10% Vitamin C Brightening Serum", "Minimalist", "personal-care", "Skincare", "30 ml", 699, 499, "Stabilized Vitamin C + Hyaluronic Acid serum for glowing even skin tone.", true),
+  makeSeedProduct(47, "spf50-matte-sunscreen", "SPF 50 PA+++ Matte Sunscreen", "DermaCo", "personal-care", "Skincare", "50 g", 499, 369, "Zero white-cast ultra-light broad-spectrum sunscreen for daily protection.", true),
+  makeSeedProduct(48, "charcoal-beard-trimmer", "Cordless Precision Beard Trimmer", "Philips", "personal-care", "Grooming", "60 Min Runtime", 1799, 1099, "Self-sharpening titanium blades with 20 lock-in length settings.", false),
+  makeSeedProduct(49, "shea-butter-body-lotion", "Deep Moisture Shea Body Lotion", "Nivea", "personal-care", "Body Care", "400 ml", 399, 279, "48-hour non-greasy hydration enriched with natural shea butter & Vitamin E.", true),
+  makeSeedProduct(50, "bamboo-charcoal-toothpaste", "Herbal Mint Whitening Toothpaste", "Colgate", "personal-care", "Oral Care", "150 g", 180, 135, "Activated charcoal & natural mint formula for fresh breath and enamel care.", true),
+
+  makeSeedProduct(51, "psychology-of-money-book", "The Psychology of Money", "Jaico", "books", "Finance", "Paperback", 399, 249, "Timeless lessons on wealth, greed, and happiness by Morgan Housel.", true),
+  makeSeedProduct(52, "deep-work-paperback", "Deep Work: Rules for Focused Success", "Piatkus", "books", "Self-Help", "Paperback", 450, 279, "Cal Newport's guide to mastering distraction-free concentration.", true),
+  makeSeedProduct(53, "scientific-calculator-fx", "Scientific Calculator (240 Functions)", "Casio", "books", "Calculators", "Dual Power", 995, 749, "2-line natural textbook display calculator for engineering & board exams.", true),
+  makeSeedProduct(54, "gel-ink-pen-set", "0.5mm Smooth Gel Pens (Pack of 10)", "Pilot", "books", "Stationery", "Blue & Black", 200, 149, "Fast-drying waterproof gel ink pens for neat, smudge-free notes.", true),
+  makeSeedProduct(55, "hardcover-dotted-journal", "Hardcover A5 Dotted Journal", "Factor Notes", "books", "Notebooks", "200 Pages", 399, 269, "100 GSM bleed-proof ivory paper notebook with elastic closure.", true),
+
+  makeSeedProduct(56, "wooden-chess-board-set", "Magnetic Wooden Chess Board Set", "CraftPlay", "sports-toys", "Board Games", "12 Inch", 999, 649, "Foldable handcrafted wooden chess set with magnetic felt-bottom pieces.", false),
+  makeSeedProduct(57, "match-size5-football", "All-Weather Moulded Size-5 Football", "Nivia", "sports-toys", "Outdoor Sports", "Size 5", 899, 599, "High-retention butyl bladder rubberized football for turf and ground play.", false),
+  makeSeedProduct(58, "carbon-badminton-racket", "Lightweight Graphite Badminton Racket", "Yonex", "sports-toys", "Badminton", "With Cover", 1299, 799, "Isometric head frame for larger sweet spot and crisp smash control.", false),
+  makeSeedProduct(59, "adjustable-hand-grip-set", "Adjustable Resistance Hand Gripper", "Boldfit", "sports-toys", "Fitness", "10–60 kg", 399, 249, "Non-slip ergonomic forearm & wrist strength trainer with built-in counter.", true),
+  makeSeedProduct(60, "neoprene-dumbbell-pair", "Anti-Slip Neoprene Dumbbells (Pair)", "Kore", "sports-toys", "Fitness", "2 × 3 kg", 1299, 849, "Hexagonal roll-resistant coated cast-iron dumbbells for home workouts.", false),
 ];
 
 export const SEED_REPORTS: ProductReport[] = [];
