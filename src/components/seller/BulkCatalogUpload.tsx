@@ -47,8 +47,19 @@ const VALID_CATEGORIES: CategorySlug[] = [
 ];
 
 function normalizeCategory(raw: string, fallback: CategorySlug): CategorySlug {
-  const clean = raw.trim().toLowerCase() as CategorySlug;
-  return VALID_CATEGORIES.includes(clean) ? clean : fallback;
+  const clean = raw.trim().toLowerCase();
+  if (VALID_CATEGORIES.includes(clean as CategorySlug)) {
+    return clean as CategorySlug;
+  }
+  if (clean.includes("grocer")) return "groceries";
+  if (clean.includes("snack") || clean.includes("drink")) return "snacks-drinks";
+  if (clean.includes("electron")) return "electronics";
+  if (clean.includes("fashion")) return "fashion";
+  if (clean.includes("book") || clean.includes("study")) return "books";
+  if (clean.includes("home") || clean.includes("kitchen")) return "home-kitchen";
+  if (clean.includes("personal") || clean.includes("care")) return "personal-care";
+  if (clean.includes("sport") || clean.includes("toy")) return "sports-toys";
+  return fallback;
 }
 
 function parseCsvLine(line: string): string[] {
