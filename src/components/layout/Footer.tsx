@@ -86,7 +86,6 @@ export function Footer() {
               <li><Link href="/checkout" className="hover:text-[#0C831F]">Checkout</Link></li>
               <li><Link href="/search" className="hover:text-[#0C831F]">Search Catalog</Link></li>
               <li><Link href="/seller" className="font-semibold text-[#0C831F] hover:underline">Sell on {appConfig.appName} (Seller Hub)</Link></li>
-              <li><Link href="/admin" className="font-semibold text-[#2874F0] hover:underline">Super Admin Hub</Link></li>
             </ul>
           </div>
 

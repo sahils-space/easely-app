@@ -36,10 +36,6 @@ export interface AppConfig {
     textPrimary: string;        // Primary ink (#111827)
     textSecondary: string;      // Secondary text (#6B7280)
   };
-  adminDemoCredentials: {
-    email: string;
-    password: string;
-  };
 }
 
 export const appConfig: AppConfig = {
@@ -71,10 +67,6 @@ export const appConfig: AppConfig = {
     borderColor: "#E5E7EB",
     textPrimary: "#111827",
     textSecondary: "#6B7280",
-  },
-  adminDemoCredentials: {
-    email: "admin@easely.local",
-    password: "admin123",
   },
 };
 

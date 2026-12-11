@@ -72,8 +72,8 @@ export default function AccountPage() {
             </div>
             <div className="flex items-center gap-2">
               <Link
-                href="/admin"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-3.5 py-2 text-xs font-bold text-[#2874F0] hover:bg-[#F4F6F8]"
+                href="/seller"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-3.5 py-2 text-xs font-bold text-[#0C831F] hover:bg-[#F4F6F8]"
               >
                 <Store className="h-4 w-4" /> Seller Hub
               </Link>
@@ -98,10 +98,10 @@ export default function AccountPage() {
                 </p>
               </div>
               <Link
-                href="/admin"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-3 py-1.5 text-xs font-bold text-[#2874F0]"
+                href="/seller"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-3 py-1.5 text-xs font-bold text-[#0C831F]"
               >
-                <Store className="h-4 w-4" /> Open Seller / Admin Hub
+                <Store className="h-4 w-4" /> Open Seller Hub
               </Link>
             </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">

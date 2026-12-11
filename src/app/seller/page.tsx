@@ -394,13 +394,6 @@ export default function SellerHubPage() {
             >
               <UserPlus className="h-3.5 w-3.5" /> Buy Seller Hub ({formatPrice(appConfig.sellerRegistrationFee)})
             </button>
-
-            <Link
-              href="/admin"
-              className="inline-flex h-9 items-center rounded-xl border border-[#E5E7EB] px-3 text-xs font-bold text-[#111827] hover:bg-[#F4F6F8]"
-            >
-              Super Admin →
-            </Link>
           </div>
         </div>
 
@@ -563,7 +556,7 @@ export default function SellerHubPage() {
           </p>
           <p className="mx-auto max-w-md text-[#6B7280]">
             {currentSeller.status === "pending"
-              ? "Your ₹500 payment & seller application have been submitted to Super Admin. Once approved in /admin, your Seller Hub will unlock automatically."
+              ? "Your ₹500 payment & seller application have been submitted to Platform Admin. Once approved, your Seller Hub will unlock automatically."
               : currentSeller.status === "payment_required"
                 ? `Complete the one-time ${formatPrice(appConfig.sellerRegistrationFee)} Seller Hub activation payment above to submit your application to Super Admin.`
                 : "This seller account is currently suspended or rejected by Platform Admin."}

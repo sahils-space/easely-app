@@ -39,51 +39,84 @@ type AdminTab =
   | "zones"
   | "marketing";
 
-const ADMIN_AUTH_KEY = "omnimart_admin_auth_v1";
-
 export default function AdminPage() {
   const { resetDemoData, sellers, reports } = useStore();
-  const [isAuthed, setIsAuthed] = useState(false);
+  const [authState, setAuthState] = useState<"checking" | "unauthenticated" | "authenticated">("checking");
+  const [ownerEmail, setOwnerEmail] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
 
   useEffect(() => {
-    const t = setTimeout(() => {
-      setIsAuthed(window.sessionStorage.getItem(ADMIN_AUTH_KEY) === "1");
-    }, 0);
-    return () => clearTimeout(t);
+    let active = true;
+    fetch("/api/admin/auth")
+      .then((r) => r.json())
+      .then((d: { authenticated?: boolean; email?: string }) => {
+        if (!active) return;
+        if (d.authenticated) {
+          setOwnerEmail(d.email || "");
+          setAuthState("authenticated");
+        } else {
+          setAuthState("unauthenticated");
+        }
+      })
+      .catch(() => {
+        if (active) setAuthState("unauthenticated");
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (
-      email.trim() === appConfig.adminDemoCredentials.email &&
-      password === appConfig.adminDemoCredentials.password
-    ) {
-      window.sessionStorage.setItem(ADMIN_AUTH_KEY, "1");
-      setIsAuthed(true);
-      setAuthError("");
-    } else {
-      setAuthError("Invalid admin credentials. Use the demo credentials below.");
+    setAuthError("");
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/admin/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = (await res.json()) as {
+        authenticated?: boolean;
+        email?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.authenticated) {
+        setAuthError(data.error || "Access denied. Invalid owner credentials.");
+        return;
+      }
+      setOwnerEmail(data.email || email);
+      setPassword("");
+      setAuthState("authenticated");
+    } catch {
+      setAuthError("Unable to verify credentials. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const handleQuickFill = () => {
-    setEmail(appConfig.adminDemoCredentials.email);
-    setPassword(appConfig.adminDemoCredentials.password);
-    window.sessionStorage.setItem(ADMIN_AUTH_KEY, "1");
-    setIsAuthed(true);
-    setAuthError("");
+  const handleLogout = async () => {
+    await fetch("/api/admin/auth", { method: "DELETE" }).catch(() => undefined);
+    setAuthState("unauthenticated");
+    setOwnerEmail("");
+    setEmail("");
+    setPassword("");
   };
 
-  const handleLogout = () => {
-    window.sessionStorage.removeItem(ADMIN_AUTH_KEY);
-    setIsAuthed(false);
-  };
+  if (authState === "checking") {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16 text-center text-xs font-semibold text-[#6B7280]">
+        Verifying owner access...
+      </div>
+    );
+  }
 
-  if (!isAuthed) {
+  // Zero data leak: render ONLY the minimal Owner Sign-In screen when unauthenticated
+  if (authState !== "authenticated") {
     return (
       <div className="mx-auto max-w-md px-4 py-14">
         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-sm space-y-4">
@@ -93,10 +126,10 @@ export default function AdminPage() {
             </div>
             <div>
               <h1 className="text-lg font-extrabold text-[#111827]">
-                {appConfig.appName} Super Admin Hub
+                Owner Sign-In
               </h1>
               <p className="text-xs text-[#6B7280]">
-                Platform Owner Control Center
+                Restricted to platform owner only
               </p>
             </div>
           </div>
@@ -104,14 +137,15 @@ export default function AdminPage() {
           <form onSubmit={handleLogin} className="space-y-3 text-xs">
             <div>
               <label className="mb-1 block font-bold text-[#6B7280]">
-                Admin Email
+                Owner Email
               </label>
               <input
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder={appConfig.adminDemoCredentials.email}
+                placeholder="Enter owner email"
                 className="h-10 w-full rounded-xl border border-[#E5E7EB] px-3 font-medium"
               />
             </div>
@@ -122,6 +156,7 @@ export default function AdminPage() {
               <input
                 type="password"
                 required
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
@@ -135,26 +170,12 @@ export default function AdminPage() {
 
             <button
               type="submit"
-              className="h-10 w-full rounded-xl bg-[#2874F0] font-extrabold text-white hover:bg-[#1D4ED8]"
+              disabled={submitting}
+              className="h-10 w-full rounded-xl bg-[#111827] font-extrabold text-white hover:bg-black disabled:opacity-60"
             >
-              Sign In to Super Admin Hub
+              {submitting ? "Verifying..." : "Sign In"}
             </button>
           </form>
-
-          <div className="rounded-xl border border-dashed border-[#E5E7EB] bg-[#F4F6F8] p-3 text-xs">
-            <p className="font-bold text-[#111827]">Demo Admin Credentials:</p>
-            <p className="mt-0.5 text-[#6B7280]">
-              Email: <code>{appConfig.adminDemoCredentials.email}</code> • Pass:{" "}
-              <code>{appConfig.adminDemoCredentials.password}</code>
-            </p>
-            <button
-              type="button"
-              onClick={handleQuickFill}
-              className="mt-2 rounded-lg bg-[#0C831F] px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-[#096A19]"
-            >
-              1-Click Demo Admin Login
-            </button>
-          </div>
         </div>
       </div>
     );
@@ -187,10 +208,10 @@ export default function AdminPage() {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5E7EB] bg-white p-4">
         <div>
           <h1 className="text-lg font-extrabold text-[#111827] sm:text-xl">
-            {appConfig.appName} — Super Admin Hub
+            {appConfig.appName} — Owner Control Center
           </h1>
           <p className="text-xs text-[#6B7280]">
-            Platform Owner Control Center: Sellers, Profit Margins, Moderation & Payouts
+            Signed in as {ownerEmail} • Platform Owner Only
           </p>
         </div>
 
@@ -216,10 +237,10 @@ export default function AdminPage() {
           </button>
           <button
             type="button"
-            onClick={handleLogout}
-            className="inline-flex items-center gap-1 rounded-xl border border-[#E5E7EB] px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50"
+            onClick={() => void handleLogout()}
+            className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-100"
           >
-            <LogOut className="h-3.5 w-3.5" /> Lock
+            <LogOut className="h-3.5 w-3.5" /> Sign Out
           </button>
         </div>
       </div>

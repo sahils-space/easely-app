@@ -46,7 +46,7 @@ export default function HomePage() {
             Your Store Catalog Is Ready
           </h2>
           <p className="mx-auto max-w-md text-xs text-[#6B7280]">
-            All sample products have been cleared. Upload your own products via CSV/JSON in the Seller Hub or add items from Super Admin.
+            All sample products have been cleared. Upload your own products via CSV/JSON in the Seller Hub.
           </p>
           <div className="flex flex-wrap justify-center gap-2.5 pt-1">
             <Link
@@ -54,12 +54,6 @@ export default function HomePage() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#0C831F] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#096A19]"
             >
               <Store className="h-4 w-4" /> Upload Catalog in Seller Hub
-            </Link>
-            <Link
-              href="/admin"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-4 py-2.5 text-xs font-bold text-[#111827] hover:bg-[#F4F6F8]"
-            >
-              Open Super Admin →
             </Link>
           </div>
         </section>

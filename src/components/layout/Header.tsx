@@ -240,14 +240,6 @@ export function Header() {
             </Link>
 
             <Link
-              href="/admin"
-              className="hidden lg:flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-3 py-2 text-xs font-semibold text-[#111827] transition hover:bg-[#F4F6F8]"
-            >
-              <Store className="h-4 w-4 text-[#2874F0]" />
-              Admin
-            </Link>
-
-            <Link
               href="/account"
               className="hidden sm:flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-[#111827] transition hover:bg-[#F4F6F8]"
             >
