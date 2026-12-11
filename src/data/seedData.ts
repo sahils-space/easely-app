@@ -306,7 +306,7 @@ function makeSeedProduct(
     reviews: [],
     tags: idx <= 8 ? ["trending", "bestseller"] : ["trending"],
     quickDelivery,
-    isActive: true,
+    isActive: false,
     createdAt: "2026-12-11",
   };
 }
