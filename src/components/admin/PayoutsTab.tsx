@@ -78,6 +78,7 @@ export function PayoutsTab() {
               <th className="p-3">Seller</th>
               <th className="p-3">Gross</th>
               <th className="p-3">Commission (Profit)</th>
+              <th className="p-3">Shipping</th>
               <th className="p-3">Net Seller Payout</th>
               <th className="p-3">Status / Settlement</th>
             </tr>
@@ -99,6 +100,9 @@ export function PayoutsTab() {
                 </td>
                 <td className="p-3 font-bold text-[#2874F0]">
                   {formatPrice(entry.platformCommission)} ({entry.commissionPct}%)
+                </td>
+                <td className="p-3 font-semibold text-[#6B7280]">
+                  −{formatPrice(entry.deliveryFee)}
                 </td>
                 <td className="p-3 font-extrabold text-[#0C831F]">
                   {formatPrice(entry.netSellerPayout)}

@@ -25,6 +25,7 @@ export interface AppConfig {
   defaultQuickEtaMinutes: number;
   sellerRegistrationFee: number;
   defaultCommissionPercent: number;
+  shippingFeePerOrder: number;
   theme: {
     primaryColor: string;       // Quick-commerce fresh green (#0C831F)
     primaryHoverColor: string;
@@ -57,6 +58,7 @@ export const appConfig: AppConfig = {
   defaultQuickEtaMinutes: 15,
   sellerRegistrationFee: 99,
   defaultCommissionPercent: 5,
+  shippingFeePerOrder: 80,
   theme: {
     primaryColor: "#0C831F",
     primaryHoverColor: "#096A19",

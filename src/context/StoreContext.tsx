@@ -594,8 +594,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         });
       }
 
-      const sellerCount = Math.max(1, sellerTotals.size);
-      const deliveryShare = Math.round(cartTotals.deliveryFee / sellerCount);
       const newPayouts: PayoutLedgerEntry[] = Array.from(sellerTotals.entries()).map(
         ([sellerId, sums], idx) => {
           const seller = snapshot.sellers.find((s) => s.id === sellerId);
@@ -603,7 +601,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             sums.gross > 0
               ? Math.round((sums.weightedPctSum / sums.gross) * 10) / 10
               : snapshot.commissionConfig.globalDefaultPct;
-          const delFee = idx === 0 ? deliveryShare : 0;
+          const delFee = appConfig.shippingFeePerOrder;
           return {
             id: `PAY-${randomNum}-${idx + 1}`,
             orderId,

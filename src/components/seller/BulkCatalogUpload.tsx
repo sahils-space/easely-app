@@ -1,30 +1,38 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
   Download,
   FileSpreadsheet,
+  ImagePlus,
+  Layers,
   Percent,
+  Plus,
+  ShieldCheck,
+  Sparkles,
   Trash2,
+  Truck,
   UploadCloud,
+  X,
 } from "lucide-react";
-import { formatPrice } from "@/config/appConfig";
+import { appConfig, formatPrice } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
-import { buildProductGallery } from "@/data/productImages";
+import { resizeImageToDataUrl } from "@/lib/imageUpload";
 import { CategorySlug, Product, Seller } from "@/types/store";
 
 interface ParsedRow {
   rowId: string;
   title: string;
   categorySlug: CategorySlug;
+  subcategory: string;
   mrp: number;
   sellingPrice: number;
   stock: number;
   variant: string;
   description: string;
-  imageUrl: string;
+  images: string[];
 }
 
 const VALID_CATEGORIES: CategorySlug[] = [
@@ -69,13 +77,235 @@ export function BulkCatalogUpload({
   seller: Seller;
   onPublished: (count: number) => void;
 }) {
-  const { getEffectiveCommissionPct, upsertProductsBulk } = useStore();
+  const { categories, getEffectiveCommissionPct, upsertProductsBulk } = useStore();
+  const [mode, setMode] = useState<"visual" | "csv">("visual");
+
+  // Visual Uploader Form State
+  const defaultCatObj = useMemo(
+    () => categories.find((c) => c.slug === seller.primaryCategory) ?? categories[0],
+    [categories, seller.primaryCategory]
+  );
+
+  const [title, setTitle] = useState("");
+  const [categorySlug, setCategorySlug] = useState<CategorySlug>(
+    defaultCatObj?.slug ?? seller.primaryCategory
+  );
+  const [subcategory, setSubcategory] = useState(
+    defaultCatObj?.subcategories[0] ?? "General"
+  );
+  const [variant, setVariant] = useState("1 Unit");
+  const [description, setDescription] = useState("");
+  const [stock, setStock] = useState("25");
+  const [mrpInput, setMrpInput] = useState("500");
+  const [priceInput, setPriceInput] = useState("400");
+  const [images, setImages] = useState<string[]>([]);
+  const [imageUrlInput, setImageUrlInput] = useState("");
+  const [isImageDragging, setIsImageDragging] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [batchItems, setBatchItems] = useState<ParsedRow[]>([]);
+
+  // CSV / JSON State
   const [rows, setRows] = useState<ParsedRow[]>([]);
   const [parseErrors, setParseErrors] = useState<string[]>([]);
   const [bulkDiscountPct, setBulkDiscountPct] = useState("15");
   const [publishNotice, setPublishNotice] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
+  const activeCategoryObj = useMemo(
+    () => categories.find((c) => c.slug === categorySlug) ?? categories[0],
+    [categories, categorySlug]
+  );
+
+  const commissionPct = getEffectiveCommissionPct(seller.id, categorySlug);
+  const shippingCharge = appConfig.shippingFeePerOrder;
+
+  const numMrp = Math.max(0, Number(mrpInput) || 0);
+  const numSelling = Math.max(0, Number(priceInput) || 0);
+  const commissionAmt = Math.round((numSelling * commissionPct) / 100);
+  const netReceive = numSelling - commissionAmt - shippingCharge;
+  const discountPct =
+    numMrp > 0 && numSelling > 0 && numMrp >= numSelling
+      ? Math.round(((numMrp - numSelling) / numMrp) * 100)
+      : 0;
+  const minPositivePrice = Math.ceil(shippingCharge / (1 - commissionPct / 100)) + 1;
+  const isPriceTooLow = numSelling <= commissionAmt + shippingCharge;
+  const isPriceAboveMrp = numMrp > 0 && numSelling > numMrp;
+
+  const handleCategoryChange = (nextSlug: CategorySlug) => {
+    setCategorySlug(nextSlug);
+    const cat = categories.find((c) => c.slug === nextSlug);
+    setSubcategory(cat?.subcategories[0] ?? "General");
+  };
+
+  const handleUploadVisualImages = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setFormError(null);
+    const remainingSlots = Math.max(0, 5 - images.length);
+    if (remainingSlots === 0) {
+      setFormError("You can upload up to 5 photos per product.");
+      return;
+    }
+    const nextImages: string[] = [];
+    for (const file of Array.from(files).slice(0, remainingSlots)) {
+      if (!file.type.startsWith("image/")) continue;
+      try {
+        const dataUrl = await resizeImageToDataUrl(file);
+        nextImages.push(dataUrl);
+      } catch {
+        // ignore invalid image
+      }
+    }
+    if (nextImages.length > 0) {
+      setImages((prev) => [...prev, ...nextImages].slice(0, 5));
+    }
+  };
+
+  const handleAddImageUrl = () => {
+    const clean = imageUrlInput.trim();
+    if (!clean) return;
+    if (images.length >= 5) {
+      setFormError("Maximum 5 photos per product.");
+      return;
+    }
+    setImages((prev) => [...prev, clean]);
+    setImageUrlInput("");
+  };
+
+  const resetVisualForm = () => {
+    setTitle("");
+    setVariant("1 Unit");
+    setDescription("");
+    setStock("25");
+    setMrpInput("500");
+    setPriceInput("400");
+    setImages([]);
+    setImageUrlInput("");
+    setFormError(null);
+  };
+
+  const buildCurrentRow = (): ParsedRow | null => {
+    if (!title.trim()) {
+      setFormError("Please enter a Product Title.");
+      return null;
+    }
+    if (numMrp <= 0 || numSelling <= 0) {
+      setFormError("MRP and Selling Price must be greater than ₹0.");
+      return null;
+    }
+    if (isPriceAboveMrp) {
+      setFormError("Selling Price cannot be higher than MRP.");
+      return null;
+    }
+    if (isPriceTooLow) {
+      setFormError(
+        `Selling price must be above ${formatPrice(minPositivePrice - 1)} so your net payout stays positive after ${formatPrice(shippingCharge)} shipping and ${commissionPct}% fee.`
+      );
+      return null;
+    }
+    setFormError(null);
+    return {
+      rowId: `vis-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title: title.trim(),
+      categorySlug,
+      subcategory: subcategory || activeCategoryObj?.subcategories[0] || "General",
+      mrp: numMrp,
+      sellingPrice: numSelling,
+      stock: Math.max(0, Math.round(Number(stock) || 20)),
+      variant: variant.trim() || "1 Unit",
+      description:
+        description.trim() ||
+        `${title.trim()} sold directly by ${seller.storeName}.`,
+      images:
+        images.length > 0
+          ? images
+          : ["/images/products/prod-1.jpg"],
+    };
+  };
+
+  const toProductObjects = (items: ParsedRow[]): Product[] => {
+    const stamp = Date.now();
+    return items.map((r, idx) => {
+      const id = `prod-${stamp}-${idx}`;
+      const slug = `${r.title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")}-${String(stamp).slice(-4)}-${idx}`;
+      return {
+        id,
+        slug,
+        sellerId: seller.id,
+        title: r.title,
+        brand: seller.storeName,
+        categorySlug: r.categorySlug,
+        subcategory: r.subcategory || "Seller Catalog",
+        description: r.description,
+        highlights: [
+          `Sold by ${seller.storeName}`,
+          "Seller verified inventory",
+          "Quality checked before dispatch",
+        ],
+        specs: {
+          Seller: seller.storeName,
+          "Pack / Variant": r.variant,
+        },
+        images:
+          r.images.length > 0
+            ? r.images
+            : ["/images/products/prod-1.jpg"],
+        variants: [
+          {
+            id: `${id}-v1`,
+            label: r.variant || "Standard",
+            price: r.sellingPrice,
+            mrp: Math.max(r.mrp, r.sellingPrice),
+            stock: r.stock,
+          },
+        ],
+        rating: 4.5,
+        reviewCount: 1,
+        reviews: [],
+        tags: ["trending"],
+        quickDelivery: true,
+        isActive: true,
+        createdAt: new Date().toISOString().slice(0, 10),
+      };
+    });
+  };
+
+  const handlePublishNow = () => {
+    const item = buildCurrentRow();
+    if (!item) return;
+    const toPublish = [...batchItems, item];
+    const products = toProductObjects(toPublish);
+    upsertProductsBulk(products);
+    setBatchItems([]);
+    resetVisualForm();
+    setPublishNotice(
+      `Published ${products.length} product${products.length > 1 ? "s" : ""} live to ${appConfig.appName}!`
+    );
+    onPublished(products.length);
+  };
+
+  const handleAddToBatch = () => {
+    const item = buildCurrentRow();
+    if (!item) return;
+    setBatchItems((prev) => [...prev, item]);
+    setPublishNotice(null);
+    resetVisualForm();
+  };
+
+  const handlePublishBatchOnly = () => {
+    if (batchItems.length === 0) return;
+    const products = toProductObjects(batchItems);
+    upsertProductsBulk(products);
+    setBatchItems([]);
+    setPublishNotice(
+      `Published ${products.length} batch product${products.length > 1 ? "s" : ""} live to ${appConfig.appName}!`
+    );
+    onPublished(products.length);
+  };
+
+  // --- Bulk CSV / JSON helpers ---
   const handleLoadSampleRows = () => {
     setParseErrors([]);
     setPublishNotice(null);
@@ -84,34 +314,37 @@ export function BulkCatalogUpload({
         rowId: `sample-${Date.now()}-1`,
         title: "Kashmiri Saffron Kahwa Mix",
         categorySlug: "snacks-drinks",
+        subcategory: "Tea & Coffee",
         mrp: 350,
         sellingPrice: 299,
         stock: 40,
         variant: "200 g Pack",
         description: "Authentic saffron green tea blend with almonds & cardamom.",
-        imageUrl: "",
+        images: ["/images/products/prod-30.jpg"],
       },
       {
         rowId: `sample-${Date.now()}-2`,
         title: "Organic Walnut Kernels",
         categorySlug: "groceries",
+        subcategory: "Dry Fruits",
         mrp: 650,
         sellingPrice: 549,
         stock: 25,
         variant: "500 g Vacuum Pack",
         description: "Fresh hand-cracked Kashmir walnut halves.",
-        imageUrl: "",
+        images: ["/images/products/prod-2.jpg"],
       },
       {
         rowId: `sample-${Date.now()}-3`,
         title: "USB-C 30W Mini Fast Charger",
         categorySlug: "electronics",
+        subcategory: "Chargers",
         mrp: 999,
         sellingPrice: 699,
         stock: 30,
         variant: "30W White",
         description: "Compact PD fast charger for phones and earbuds.",
-        imageUrl: "",
+        images: ["/images/products/prod-8.jpg"],
       },
     ]);
   };
@@ -119,22 +352,21 @@ export function BulkCatalogUpload({
   const handleDownloadTemplate = () => {
     const header =
       "title,category,mrp,selling_price,stock,variant,description,image_url";
-    const sampleRows = [
-      `"Kashmiri Saffron Kahwa Mix",snacks-drinks,350,299,40,"200 g Pack","Authentic saffron green tea blend with almonds & cardamom.",""`,
-      `"Organic Walnut Kernels",groceries,650,549,25,"500 g Vacuum Pack","Fresh hand-cracked Kashmir walnut halves.",""`,
-      `"USB-C 30W Mini Fast Charger",electronics,999,699,30,"30W White","Compact PD fast charger for phones and earbuds.",""`,
-    ];
-    const csv = [header, ...sampleRows].join("\n");
+    const sample1 =
+      '"Organic Honey 500g",groceries,450,360,30,"500g Jar","Pure raw Kashmir honey",';
+    const sample2 =
+      '"Wireless Bluetooth Speaker",electronics,1999,1499,15,"Black","10W portable stereo speaker",';
+    const csv = `${header}\n${sample1}\n${sample2}\n`;
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "omnimart_catalog_template.csv";
+    a.download = "easely_catalog_template.csv";
     a.click();
     URL.revokeObjectURL(url);
   };
 
-  const processFile = async (file: File) => {
+  const parseUploadedFile = async (file: File) => {
     setParseErrors([]);
     setPublishNotice(null);
     const text = await file.text();
@@ -149,36 +381,33 @@ export function BulkCatalogUpload({
           return;
         }
         json.forEach((item, idx) => {
-          const title = String(item.title ?? "").trim();
-          const mrp = Number(item.mrp) || 0;
-          const sellingPrice = Number(item.selling_price ?? item.sellingPrice) || 0;
-          if (!title) {
-            errors.push(`Item #${idx + 1}: Missing required "title".`);
+          const t = String(item.title ?? "").trim();
+          const mrp = Number(item.mrp);
+          const sp = Number(item.selling_price ?? item.price ?? mrp);
+          if (!t || !Number.isFinite(mrp) || mrp <= 0) {
+            errors.push(`Row ${idx + 1}: missing valid title or mrp.`);
             return;
           }
-          if (mrp <= 0 || sellingPrice <= 0) {
-            errors.push(`Item #${idx + 1} (${title}): MRP and selling_price must be > 0.`);
-            return;
-          }
+          const img = String(item.image_url ?? item.image ?? "").trim();
           parsed.push({
-            rowId: `row-${Date.now()}-${idx}`,
-            title,
+            rowId: `json-${Date.now()}-${idx}`,
+            title: t,
             categorySlug: normalizeCategory(
               String(item.category ?? ""),
               seller.primaryCategory
             ),
-            mrp,
-            sellingPrice: Math.min(sellingPrice, mrp),
-            stock: Math.max(0, Number(item.stock) || 10),
+            subcategory: String(item.subcategory ?? "Seller Catalog").trim(),
+            mrp: Math.round(mrp),
+            sellingPrice: Math.min(Math.round(mrp), Math.max(1, Math.round(sp))),
+            stock: Math.max(0, Math.round(Number(item.stock ?? 20))),
             variant: String(item.variant ?? "Standard").trim() || "Standard",
             description:
-              String(item.description ?? "").trim() ||
-              `${title} sold by ${seller.storeName}`,
-            imageUrl: String(item.image_url ?? item.imageUrl ?? "").trim(),
+              String(item.description ?? "").trim() || `${t} by ${seller.storeName}`,
+            images: img ? [img] : [],
           });
         });
       } catch {
-        setParseErrors(["Invalid JSON format. Please check file syntax."]);
+        setParseErrors(["Invalid JSON format. Please check syntax."]);
         return;
       }
     } else {
@@ -187,380 +416,840 @@ export function BulkCatalogUpload({
         .map((l) => l.trim())
         .filter(Boolean);
       if (lines.length < 2) {
-        setParseErrors([
-          "CSV must include a header row and at least one product row.",
-        ]);
+        setParseErrors(["CSV must include a header row and at least 1 product row."]);
         return;
       }
       const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase());
-      const idxOf = (name: string) => headers.indexOf(name);
-      const titleIdx = idxOf("title");
-      const mrpIdx = idxOf("mrp");
-      const priceIdx = idxOf("selling_price");
+      const col = (name: string, alt?: string) => {
+        const idx = headers.indexOf(name);
+        if (idx >= 0) return idx;
+        return alt ? headers.indexOf(alt) : -1;
+      };
+      const iTitle = col("title");
+      const iCat = col("category");
+      const iMrp = col("mrp");
+      const iPrice = col("selling_price", "price");
+      const iStock = col("stock");
+      const iVariant = col("variant");
+      const iDesc = col("description");
+      const iImg = col("image_url", "image");
 
-      if (titleIdx === -1 || mrpIdx === -1 || priceIdx === -1) {
-        setParseErrors([
-          "Missing required CSV columns: title, mrp, selling_price.",
-        ]);
+      if (iTitle < 0 || iMrp < 0) {
+        setParseErrors(["CSV header must include at least 'title' and 'mrp' columns."]);
         return;
       }
 
-      for (let i = 1; i < lines.length; i++) {
-        const cols = parseCsvLine(lines[i]);
-        const title = (cols[titleIdx] ?? "").trim();
-        const mrp = Number(cols[mrpIdx]) || 0;
-        const sellingPrice = Number(cols[priceIdx]) || 0;
-
-        if (!title) {
-          errors.push(`Row ${i + 1}: Missing product title.`);
-          continue;
+      lines.slice(1).forEach((line, idx) => {
+        const cells = parseCsvLine(line);
+        const t = (cells[iTitle] ?? "").trim();
+        const mrp = Number(cells[iMrp]);
+        const sp =
+          iPrice >= 0 && cells[iPrice]
+            ? Number(cells[iPrice])
+            : Math.round(mrp * 0.9);
+        if (!t || !Number.isFinite(mrp) || mrp <= 0) {
+          errors.push(`Line ${idx + 2}: missing valid title or mrp.`);
+          return;
         }
-        if (mrp <= 0 || sellingPrice <= 0) {
-          errors.push(
-            `Row ${i + 1} (${title}): MRP and selling_price must be greater than 0.`
-          );
-          continue;
-        }
-
-        const catRaw = cols[idxOf("category")] ?? "";
-        const stockRaw = Number(cols[idxOf("stock")]);
-        const variantRaw = (cols[idxOf("variant")] ?? "").trim();
-        const descRaw = (cols[idxOf("description")] ?? "").trim();
-        const imgRaw = (cols[idxOf("image_url")] ?? "").trim();
-
+        const img = iImg >= 0 ? (cells[iImg] ?? "").trim() : "";
         parsed.push({
-          rowId: `row-${Date.now()}-${i}`,
-          title,
-          categorySlug: normalizeCategory(catRaw, seller.primaryCategory),
-          mrp,
-          sellingPrice,
-          stock: Number.isFinite(stockRaw) && stockRaw >= 0 ? stockRaw : 20,
-          variant: variantRaw || "Standard",
-          description: descRaw || `${title} sold by ${seller.storeName}`,
-          imageUrl: imgRaw,
+          rowId: `csv-${Date.now()}-${idx}`,
+          title: t,
+          categorySlug: normalizeCategory(
+            iCat >= 0 ? cells[iCat] ?? "" : "",
+            seller.primaryCategory
+          ),
+          subcategory: "Seller Catalog",
+          mrp: Math.round(mrp),
+          sellingPrice: Math.min(Math.round(mrp), Math.max(1, Math.round(sp))),
+          stock:
+            iStock >= 0 && Number.isFinite(Number(cells[iStock]))
+              ? Math.max(0, Math.round(Number(cells[iStock])))
+              : 25,
+          variant: (iVariant >= 0 ? cells[iVariant] : "") || "Standard",
+          description:
+            (iDesc >= 0 ? cells[iDesc] : "") || `${t} sold by ${seller.storeName}`,
+          images: img ? [img] : [],
         });
-      }
+      });
     }
 
     setParseErrors(errors);
     setRows(parsed);
   };
 
-  const handleApplyBulkDiscount = () => {
-    const disc = Math.max(0, Math.min(90, Number(bulkDiscountPct) || 0));
+  const applyBulkDiscount = () => {
+    const pct = Math.max(0, Math.min(80, Number(bulkDiscountPct) || 0));
     setRows((prev) =>
       prev.map((r) => ({
         ...r,
-        sellingPrice: Math.max(1, Math.round(r.mrp * (1 - disc / 100))),
+        sellingPrice: Math.max(1, Math.round(r.mrp * (1 - pct / 100))),
       }))
     );
   };
 
-  const invalidRowsCount = rows.filter(
-    (r) => r.sellingPrice <= 0 || r.sellingPrice > r.mrp || r.mrp <= 0
-  ).length;
-
-  const handlePublish = () => {
-    if (rows.length === 0 || invalidRowsCount > 0) return;
-
-    const newProducts: Product[] = rows.map((r, idx) => {
-      const cleanSlug = `${r.title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/(^-|-$)/g, "")}-${Date.now().toString().slice(-4)}-${idx}`;
-
-      const images = r.imageUrl
-        ? [r.imageUrl]
-        : buildProductGallery({
-            title: r.title,
-            subtitle: seller.storeName,
-            bg1: "#ECFDF5",
-            bg2: "#D1FAE5",
-            accent: "#0C831F",
-            emoji: "📦",
-          });
-
-      return {
-        id: `prod-bulk-${Date.now()}-${idx}`,
-        slug: cleanSlug,
-        sellerId: seller.id,
-        title: r.title,
-        brand: seller.storeName,
-        categorySlug: r.categorySlug,
-        subcategory: "Seller Upload",
-        description: r.description,
-        highlights: ["Seller direct dispatch", "Quality verified"],
-        specs: { Seller: seller.storeName },
-        images,
-        variants: [
-          {
-            id: `v-bulk-${Date.now()}-${idx}`,
-            label: r.variant,
-            price: r.sellingPrice,
-            mrp: r.mrp,
-            stock: r.stock,
-          },
-        ],
-        rating: 4.6,
-        reviewCount: 1,
-        reviews: [],
-        tags: ["trending"],
-        quickDelivery: true,
-        isActive: true,
-        createdAt: new Date().toISOString().slice(0, 10),
-      };
-    });
-
-    upsertProductsBulk(newProducts);
-    const count = newProducts.length;
+  const handlePublishCsvCatalog = () => {
+    const valid = rows.filter(
+      (r) => r.title.trim() && r.sellingPrice > 0 && r.sellingPrice <= r.mrp
+    );
+    if (valid.length === 0) return;
+    const products = toProductObjects(valid);
+    upsertProductsBulk(products);
     setRows([]);
     setPublishNotice(
-      `Published ${count} product${count > 1 ? "s" : ""} to your live inventory & storefront!`
+      `Published ${products.length} products live to ${appConfig.appName}!`
     );
-    onPublished(count);
+    onPublished(products.length);
   };
 
   return (
     <div className="space-y-4">
-      {/* Header + Template Download */}
+      {/* Header Bar with Mode Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5E7EB] bg-white p-4">
         <div>
-          <h2 className="text-sm font-extrabold text-[#111827]">
-            Bulk Catalog Upload &amp; Interactive Price Selection
+          <h2 className="flex items-center gap-2 text-base font-extrabold text-[#111827]">
+            {mode === "visual" ? (
+              <Sparkles className="h-5 w-5 text-[#0C831F]" />
+            ) : (
+              <FileSpreadsheet className="h-5 w-5 text-[#2874F0]" />
+            )}
+            {mode === "visual"
+              ? "Visual Catalog Uploader"
+              : "Bulk CSV / JSON Catalog Upload"}
           </h2>
-          <p className="text-xs text-[#6B7280]">
-            Upload a CSV or JSON catalog, adjust MRP &amp; Selling Prices, preview your 5% fee / 95% net payout, and publish.
+          <p className="mt-0.5 text-xs text-[#6B7280]">
+            {mode === "visual"
+              ? `Upload photos, set MRP & Selling Price, and see your instant payout after ${commissionPct}% fee & ${formatPrice(shippingCharge)} shipping.`
+              : "Upload CSV or JSON spreadsheets to publish multiple products at once."}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleLoadSampleRows}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#0C831F] bg-[#ECFDF5] px-4 py-2 text-xs font-extrabold text-[#0C831F] hover:bg-[#D1FAE5]"
-          >
-            <FileSpreadsheet className="h-4 w-4" /> Load 3 Sample Rows
-          </button>
-          <button
-            type="button"
-            onClick={handleDownloadTemplate}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#2874F0] bg-[#EFF6FF] px-4 py-2 text-xs font-extrabold text-[#2874F0] hover:bg-[#DBEAFE]"
-          >
-            <Download className="h-4 w-4" /> Download CSV Template
-          </button>
-        </div>
+
+        <button
+          type="button"
+          onClick={() => setMode(mode === "visual" ? "csv" : "visual")}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-3.5 py-2 text-xs font-extrabold text-[#111827] hover:bg-[#F3F4F6]"
+        >
+          {mode === "visual" ? (
+            <>
+              <FileSpreadsheet className="h-4 w-4 text-[#2874F0]" /> Switch to Bulk CSV
+            </>
+          ) : (
+            <>
+              <ImagePlus className="h-4 w-4 text-[#0C831F]" /> Switch to Visual Uploader
+            </>
+          )}
+        </button>
       </div>
 
-      {/* Dropzone */}
-      <label
-        onDragOver={(e) => {
-          e.preventDefault();
-          setIsDragging(true);
-        }}
-        onDragLeave={() => setIsDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setIsDragging(false);
-          const file = e.dataTransfer.files?.[0];
-          if (file) void processFile(file);
-        }}
-        className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition ${
-          isDragging
-            ? "border-[#0C831F] bg-[#ECFDF5]"
-            : "border-[#CBD5E1] bg-white hover:border-[#0C831F]"
-        }`}
-      >
-        <UploadCloud className="h-9 w-9 text-[#2874F0]" />
-        <p className="mt-2 text-sm font-extrabold text-[#111827]">
-          Drop your CSV or JSON catalog file here, or click to browse
-        </p>
-        <p className="mt-1 text-xs text-[#6B7280]">
-          Columns: <code>title, category, mrp, selling_price, stock, variant, description, image_url</code>
-        </p>
-        <input
-          type="file"
-          accept=".csv,.json,text/csv,application/json"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void processFile(file);
-            e.target.value = "";
-          }}
-        />
-      </label>
-
-      {parseErrors.length > 0 && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-800 space-y-1">
-          <p className="flex items-center gap-1.5 font-extrabold">
-            <AlertCircle className="h-4 w-4" /> Validation Issues Found:
-          </p>
-          {parseErrors.map((err, i) => (
-            <p key={i}>• {err}</p>
-          ))}
-        </div>
-      )}
-
       {publishNotice && (
-        <div className="flex items-center gap-2 rounded-2xl border border-[#0C831F]/30 bg-[#ECFDF5] p-4 text-xs font-extrabold text-[#0C831F]">
-          <CheckCircle2 className="h-4 w-4" />
-          <span>{publishNotice}</span>
+        <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-bold text-[#0C831F]">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          {publishNotice}
         </div>
       )}
 
-      {/* Interactive Price-Selection Preview Table */}
-      {rows.length > 0 && (
-        <div className="space-y-3 rounded-2xl border border-[#E5E7EB] bg-white p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E7EB] pb-3">
-            <div className="flex items-center gap-2">
-              <FileSpreadsheet className="h-4 w-4 text-[#0C831F]" />
-              <span className="text-sm font-extrabold text-[#111827]">
-                Preview &amp; Price Selection ({rows.length} items)
-              </span>
-            </div>
+      {mode === "visual" ? (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* Left 7 cols: Image Uploader + Product Details */}
+            <div className="space-y-4 rounded-2xl border border-[#E5E7EB] bg-white p-4 sm:p-5 lg:col-span-7">
+              {/* 1. Product Image Upload */}
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <label className="text-xs font-extrabold text-[#111827]">
+                    1. Product Photos (1–5 images)
+                  </label>
+                  <span className="text-[11px] font-semibold text-[#6B7280]">
+                    {images.length}/5 uploaded
+                  </span>
+                </div>
 
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-semibold text-[#6B7280]">Bulk Tool:</span>
-              <div className="flex items-center gap-1 rounded-xl border border-[#E5E7EB] bg-[#F4F6F8] px-2 py-1">
-                <span>Apply</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={90}
-                  value={bulkDiscountPct}
-                  onChange={(e) => setBulkDiscountPct(e.target.value)}
-                  className="h-7 w-14 rounded-lg border border-[#E5E7EB] bg-white px-2 text-center font-bold"
-                />
-                <Percent className="h-3 w-3 text-[#6B7280]" />
-                <span>off MRP</span>
-                <button
-                  type="button"
-                  onClick={handleApplyBulkDiscount}
-                  className="ml-1 rounded-lg bg-[#111827] px-2.5 py-1 text-[11px] font-bold text-white"
+                <label
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsImageDragging(true);
+                  }}
+                  onDragLeave={() => setIsImageDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsImageDragging(false);
+                    void handleUploadVisualImages(e.dataTransfer.files);
+                  }}
+                  className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-5 text-center transition ${
+                    isImageDragging
+                      ? "border-[#0C831F] bg-[#ECFDF5]"
+                      : "border-[#D1D5DB] bg-[#F9FAFB] hover:border-[#0C831F]"
+                  }`}
                 >
-                  Apply
-                </button>
-              </div>
+                  <ImagePlus className="h-7 w-7 text-[#0C831F]" />
+                  <p className="mt-1.5 text-xs font-extrabold text-[#111827]">
+                    Click to upload photos from phone or computer
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#6B7280]">
+                    Drag & drop JPG, PNG, or WEBP • First photo is the main cover
+                  </p>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      void handleUploadVisualImages(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
 
-              <button
-                type="button"
-                disabled={invalidRowsCount > 0}
-                onClick={handlePublish}
-                className="rounded-xl bg-[#0C831F] px-4 py-2 font-extrabold text-white hover:bg-[#096A19] disabled:opacity-50"
-              >
-                Publish Catalog ({rows.length})
-              </button>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#E5E7EB] bg-[#F4F6F8] text-[#6B7280]">
-                <tr>
-                  <th className="p-2.5">Product &amp; Category</th>
-                  <th className="p-2.5">MRP (₹)</th>
-                  <th className="p-2.5">Selling Price (₹)</th>
-                  <th className="p-2.5">Stock</th>
-                  <th className="p-2.5">Platform Fee</th>
-                  <th className="p-2.5">Your Net Payout</th>
-                  <th className="p-2.5 text-right">Remove</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E5E7EB]">
-                {rows.map((r) => {
-                  const pct = getEffectiveCommissionPct(seller.id, r.categorySlug);
-                  const fee = Math.round((r.sellingPrice * pct) / 100);
-                  const net = Math.max(0, r.sellingPrice - fee);
-                  const badPrice = r.sellingPrice <= 0 || r.sellingPrice > r.mrp;
-                  return (
-                    <tr key={r.rowId} className={badPrice ? "bg-red-50/60" : ""}>
-                      <td className="p-2.5">
-                        <p className="font-bold text-[#111827]">{r.title}</p>
-                        <p className="text-[11px] capitalize text-[#6B7280]">
-                          {r.categorySlug} • {r.variant}
-                        </p>
-                      </td>
-                      <td className="p-2.5">
-                        <input
-                          type="number"
-                          min={1}
-                          value={r.mrp}
-                          onChange={(e) => {
-                            const val = Number(e.target.value) || 0;
-                            setRows((prev) =>
-                              prev.map((x) =>
-                                x.rowId === r.rowId ? { ...x, mrp: val } : x
-                              )
-                            );
-                          }}
-                          className="h-8 w-20 rounded-lg border border-[#E5E7EB] px-2 font-semibold"
+                {images.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2.5">
+                    {images.map((src, idx) => (
+                      <div
+                        key={`${idx}-${src.slice(0, 24)}`}
+                        className={`relative h-16 w-16 overflow-hidden rounded-xl border-2 bg-white ${
+                          idx === 0 ? "border-[#0C831F]" : "border-[#E5E7EB]"
+                        }`}
+                      >
+                        <img
+                          src={src}
+                          alt={`Preview ${idx + 1}`}
+                          className="h-full w-full object-contain p-1"
                         />
-                      </td>
-                      <td className="p-2.5">
-                        <input
-                          type="number"
-                          min={1}
-                          value={r.sellingPrice}
-                          onChange={(e) => {
-                            const val = Number(e.target.value) || 0;
-                            setRows((prev) =>
-                              prev.map((x) =>
-                                x.rowId === r.rowId
-                                  ? { ...x, sellingPrice: val }
-                                  : x
-                              )
-                            );
-                          }}
-                          className={`h-8 w-24 rounded-lg border px-2 font-extrabold ${
-                            badPrice ? "border-red-500 text-red-600" : "border-[#E5E7EB]"
-                          }`}
-                        />
-                        {badPrice && (
-                          <p className="text-[10px] font-bold text-red-600">
-                            Must be 1..{r.mrp}
-                          </p>
+                        {idx === 0 ? (
+                          <span className="absolute bottom-0 left-0 right-0 bg-[#0C831F] py-0.5 text-center text-[9px] font-extrabold text-white">
+                            Primary
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setImages((prev) => [
+                                src,
+                                ...prev.filter((_, i) => i !== idx),
+                              ])
+                            }
+                            className="absolute bottom-0 left-0 right-0 bg-black/60 py-0.5 text-center text-[9px] font-bold text-white"
+                          >
+                            Set Cover
+                          </button>
                         )}
-                      </td>
-                      <td className="p-2.5">
-                        <input
-                          type="number"
-                          min={0}
-                          value={r.stock}
-                          onChange={(e) => {
-                            const val = Math.max(0, Number(e.target.value) || 0);
-                            setRows((prev) =>
-                              prev.map((x) =>
-                                x.rowId === r.rowId ? { ...x, stock: val } : x
-                              )
-                            );
-                          }}
-                          className="h-8 w-16 rounded-lg border border-[#E5E7EB] px-2"
-                        />
-                      </td>
-                      <td className="p-2.5 font-semibold text-[#2874F0]">
-                        −{formatPrice(fee)} ({pct}%)
-                      </td>
-                      <td className="p-2.5 font-extrabold text-[#0C831F]">
-                        {formatPrice(net)}
-                      </td>
-                      <td className="p-2.5 text-right">
                         <button
                           type="button"
                           onClick={() =>
-                            setRows((prev) =>
-                              prev.filter((x) => x.rowId !== r.rowId)
-                            )
+                            setImages((prev) => prev.filter((_, i) => i !== idx))
                           }
-                          aria-label={`Remove ${r.title}`}
-                          className="rounded-lg p-1.5 text-red-600 hover:bg-red-50"
+                          aria-label="Remove image"
+                          className="absolute right-0.5 top-0.5 rounded-full bg-black/65 p-0.5 text-white"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <X className="h-3 w-3" />
                         </button>
-                      </td>
-                    </tr>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="mt-2.5 flex gap-2">
+                  <input
+                    type="url"
+                    placeholder="Or paste optional image URL (https://...)"
+                    value={imageUrlInput}
+                    onChange={(e) => setImageUrlInput(e.target.value)}
+                    className="h-9 flex-1 rounded-xl border border-[#E5E7EB] px-3 text-xs font-medium"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddImageUrl}
+                    className="h-9 rounded-xl border border-[#E5E7EB] px-3 text-xs font-bold text-[#111827] hover:bg-[#F4F6F8]"
+                  >
+                    Add URL
+                  </button>
+                </div>
+              </div>
+
+              {/* 2. Product Details */}
+              <div className="space-y-3 border-t border-[#E5E7EB] pt-4 text-xs">
+                <p className="font-extrabold text-[#111827]">
+                  2. Product Details
+                </p>
+
+                <div>
+                  <label className="mb-1 block font-bold text-[#6B7280]">
+                    Product Title / Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Pure Kashmiri Honey (500g Jar)"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-[#E5E7EB] px-3 font-medium outline-none focus:border-[#0C831F]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block font-bold text-[#6B7280]">
+                      Category *
+                    </label>
+                    <select
+                      value={categorySlug}
+                      onChange={(e) =>
+                        handleCategoryChange(e.target.value as CategorySlug)
+                      }
+                      className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 font-medium"
+                    >
+                      {categories.map((c) => (
+                        <option key={c.slug} value={c.slug}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block font-bold text-[#6B7280]">
+                      Subcategory *
+                    </label>
+                    <select
+                      value={subcategory}
+                      onChange={(e) => setSubcategory(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 font-medium"
+                    >
+                      {(activeCategoryObj?.subcategories ?? ["General"]).map(
+                        (sub) => (
+                          <option key={sub} value={sub}>
+                            {sub}
+                          </option>
+                        )
+                      )}
+                      <option value="Seller Catalog">Seller Catalog</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block font-bold text-[#6B7280]">
+                      Variant / Pack Size
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 500g, 1 kg, Free Size"
+                      value={variant}
+                      onChange={(e) => setVariant(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-[#E5E7EB] px-3 font-medium"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block font-bold text-[#6B7280]">
+                      Stock Quantity
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={stock}
+                      onChange={(e) => setStock(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-[#E5E7EB] px-3 font-medium"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block font-bold text-[#6B7280]">
+                    Description
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder="Key features, material, weight, expiry or warranty details..."
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    className="w-full rounded-xl border border-[#E5E7EB] p-3 font-medium outline-none focus:border-[#0C831F]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Right 5 cols: Pricing + Live Automatic Settlement Calculator */}
+            <div className="space-y-4 lg:col-span-5">
+              <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 sm:p-5 text-xs space-y-4">
+                <div className="flex items-center justify-between">
+                  <p className="font-extrabold text-[#111827]">
+                    3. Pricing &amp; Discount
+                  </p>
+                  {discountPct > 0 && (
+                    <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-extrabold text-[#0C831F]">
+                      {discountPct}% OFF
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block font-bold text-[#6B7280]">
+                      MRP (₹) *
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={mrpInput}
+                      onChange={(e) => setMrpInput(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-[#E5E7EB] px-3 text-sm font-extrabold text-[#111827] outline-none focus:border-[#0C831F]"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-bold text-[#6B7280]">
+                      Your Selling Price (₹) *
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={priceInput}
+                      onChange={(e) => setPriceInput(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-[#0C831F] bg-[#F0FDF4]/40 px-3 text-sm font-extrabold text-[#0C831F] outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Live Flipkart / Meesho-Style Automatic Payout Calculator */}
+                <div className="rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-4 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold text-[#111827]">
+                      Your Earnings Breakdown
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-[#2874F0]">
+                      <ShieldCheck className="h-3 w-3" /> Auto Settlement
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs text-[#374151]">
+                    <span>Selling Price</span>
+                    <span className="font-bold text-[#111827]">
+                      {formatPrice(numSelling)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs text-[#2874F0]">
+                    <span>Platform Commission ({commissionPct}%)</span>
+                    <span className="font-bold">− {formatPrice(commissionAmt)}</span>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs text-[#6B7280]">
+                    <span className="inline-flex items-center gap-1">
+                      <Truck className="h-3.5 w-3.5" /> Shipping Charge (Flat)
+                    </span>
+                    <span className="font-bold">− {formatPrice(shippingCharge)}</span>
+                  </div>
+
+                  <div className="border-t border-dashed border-[#D1D5DB] pt-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-[#111827]">
+                        Net Amount You Will Receive
+                      </span>
+                      <span
+                        className={`text-lg font-extrabold ${
+                          netReceive > 0 ? "text-[#0C831F]" : "text-red-600"
+                        }`}
+                      >
+                        {netReceive < 0
+                          ? `−${formatPrice(Math.abs(netReceive))}`
+                          : formatPrice(netReceive)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {isPriceTooLow && (
+                  <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-bold text-red-700">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>
+                      Selling price must be above {formatPrice(minPositivePrice - 1)} so
+                      your net payout stays positive after {formatPrice(shippingCharge)}{" "}
+                      shipping and {commissionPct}% fee.
+                    </span>
+                  </div>
+                )}
+
+                {isPriceAboveMrp && (
+                  <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-bold text-red-700">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>Selling Price cannot exceed MRP.</span>
+                  </div>
+                )}
+
+                {formError && (
+                  <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-bold text-red-700">
+                    {formError}
+                  </div>
+                )}
+
+                <div className="space-y-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={isPriceTooLow || isPriceAboveMrp}
+                    onClick={handlePublishNow}
+                    className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0C831F] px-4 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#096A19] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <UploadCloud className="h-4 w-4" />
+                    {batchItems.length > 0
+                      ? `Publish Product + Batch (${batchItems.length + 1} Items)`
+                      : "Publish Product Now"}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isPriceTooLow || isPriceAboveMrp}
+                    onClick={handleAddToBatch}
+                    className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-4 text-xs font-extrabold text-[#111827] hover:bg-[#F9FAFB] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Plus className="h-4 w-4 text-[#2874F0]" />+ Add Another Product to
+                    Batch
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Multi-Product Batch Queue */}
+          {batchItems.length > 0 && (
+            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-[#111827]">
+                  <Layers className="h-4 w-4 text-[#2874F0]" /> Queued Batch Products (
+                  {batchItems.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={handlePublishBatchOnly}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0C831F] px-4 text-xs font-extrabold text-white hover:bg-[#096A19]"
+                >
+                  Publish Batch ({batchItems.length} Products)
+                </button>
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {batchItems.map((item) => {
+                  const pct = getEffectiveCommissionPct(seller.id, item.categorySlug);
+                  const comm = Math.round((item.sellingPrice * pct) / 100);
+                  const net = item.sellingPrice - comm - shippingCharge;
+                  return (
+                    <div
+                      key={item.rowId}
+                      className="flex items-center gap-3 rounded-xl border border-[#E5E7EB] p-2.5 text-xs"
+                    >
+                      <img
+                        src={item.images[0] || "/images/products/prod-1.jpg"}
+                        alt={item.title}
+                        className="h-12 w-12 shrink-0 rounded-lg border border-[#E5E7EB] object-contain p-0.5"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-bold text-[#111827]">
+                          {item.title}
+                        </p>
+                        <p className="text-[11px] text-[#6B7280]">
+                          Sell {formatPrice(item.sellingPrice)} • Net{" "}
+                          <span className="font-extrabold text-[#0C831F]">
+                            {formatPrice(net)}
+                          </span>
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setBatchItems((prev) =>
+                            prev.filter((x) => x.rowId !== item.rowId)
+                          )
+                        }
+                        className="rounded-lg p-1.5 text-red-500 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   );
                 })}
-              </tbody>
-            </table>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        /* Secondary Bulk CSV / JSON Upload Mode */
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-extrabold text-[#111827]">
+                  Bulk CSV / JSON Import
+                </h3>
+                <p className="mt-0.5 text-xs text-[#6B7280]">
+                  Upload a spreadsheet, adjust prices, and preview payouts after{" "}
+                  {commissionPct}% commission &amp; {formatPrice(shippingCharge)} shipping.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadTemplate}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-3.5 py-2 text-xs font-bold text-[#111827] hover:bg-[#F4F6F8]"
+                >
+                  <Download className="h-4 w-4 text-[#2874F0]" /> Download CSV Template
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLoadSampleRows}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#EEF2FF] px-3.5 py-2 text-xs font-bold text-[#2874F0] hover:bg-blue-100"
+                >
+                  Load Sample 3 Products
+                </button>
+              </div>
+            </div>
+
+            <label
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                const f = e.dataTransfer.files?.[0];
+                if (f) void parseUploadedFile(f);
+              }}
+              className={`mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition ${
+                isDragging
+                  ? "border-[#0C831F] bg-[#ECFDF5]"
+                  : "border-[#E5E7EB] bg-[#F9FAFB] hover:border-[#2874F0]"
+              }`}
+            >
+              <UploadCloud className="h-8 w-8 text-[#2874F0]" />
+              <p className="mt-2 text-xs font-extrabold text-[#111827]">
+                Click to choose CSV or JSON file, or drag &amp; drop here
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#6B7280]">
+                Columns: title, category, mrp, selling_price, stock, variant, description,
+                image_url
+              </p>
+              <input
+                type="file"
+                accept=".csv,.json,text/csv,application/json"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void parseUploadedFile(f);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+
+            {parseErrors.length > 0 && (
+              <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                <p className="flex items-center gap-1.5 font-extrabold">
+                  <AlertCircle className="h-4 w-4" /> Validation Issues
+                </p>
+                <ul className="mt-1 list-disc pl-5">
+                  {parseErrors.map((err, i) => (
+                    <li key={i}>{err}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
+
+          {rows.length > 0 && (
+            <div className="space-y-3 rounded-2xl border border-[#E5E7EB] bg-white p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-extrabold text-[#111827]">
+                    Price Selection Preview ({rows.length} Products)
+                  </h3>
+                  <p className="text-[11px] text-[#6B7280]">
+                    Net Payout = Selling Price − {commissionPct}% Fee −{" "}
+                    {formatPrice(shippingCharge)} Shipping.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-2.5 py-1.5 text-xs">
+                    <Percent className="h-3.5 w-3.5 text-[#0C831F]" />
+                    <input
+                      type="number"
+                      min={0}
+                      max={80}
+                      value={bulkDiscountPct}
+                      onChange={(e) => setBulkDiscountPct(e.target.value)}
+                      className="w-12 font-bold outline-none"
+                    />
+                    <span className="text-[#6B7280]">% off MRP</span>
+                    <button
+                      type="button"
+                      onClick={applyBulkDiscount}
+                      className="ml-1 rounded-lg bg-[#111827] px-2 py-1 text-[11px] font-bold text-white"
+                    >
+                      Apply All
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handlePublishCsvCatalog}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0C831F] px-4 text-xs font-extrabold text-white hover:bg-[#096A19]"
+                  >
+                    Publish Catalog ({rows.length})
+                  </button>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-[#E5E7EB] bg-[#F4F6F8] text-[#6B7280]">
+                    <tr>
+                      <th className="p-2.5">Product Title</th>
+                      <th className="p-2.5">Category</th>
+                      <th className="p-2.5">MRP (₹)</th>
+                      <th className="p-2.5">Selling Price (₹)</th>
+                      <th className="p-2.5">Fee + Shipping</th>
+                      <th className="p-2.5">Net Payout</th>
+                      <th className="p-2.5">Stock</th>
+                      <th className="p-2.5">Remove</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E5E7EB]">
+                    {rows.map((r) => {
+                      const pct = getEffectiveCommissionPct(
+                        seller.id,
+                        r.categorySlug
+                      );
+                      const fee = Math.round((r.sellingPrice * pct) / 100);
+                      const net = r.sellingPrice - fee - shippingCharge;
+                      const invalidPrice = r.sellingPrice <= 0 || r.sellingPrice > r.mrp;
+                      return (
+                        <tr key={r.rowId}>
+                          <td className="p-2.5 font-bold text-[#111827]">
+                            <input
+                              type="text"
+                              value={r.title}
+                              onChange={(e) =>
+                                setRows((prev) =>
+                                  prev.map((x) =>
+                                    x.rowId === r.rowId
+                                      ? { ...x, title: e.target.value }
+                                      : x
+                                  )
+                                )
+                              }
+                              className="h-8 w-44 rounded-lg border border-[#E5E7EB] px-2 font-bold"
+                            />
+                          </td>
+                          <td className="p-2.5">
+                            <select
+                              value={r.categorySlug}
+                              onChange={(e) =>
+                                setRows((prev) =>
+                                  prev.map((x) =>
+                                    x.rowId === r.rowId
+                                      ? {
+                                          ...x,
+                                          categorySlug: e.target
+                                            .value as CategorySlug,
+                                        }
+                                      : x
+                                  )
+                                )
+                              }
+                              className="h-8 rounded-lg border border-[#E5E7EB] bg-white px-2"
+                            >
+                              {VALID_CATEGORIES.map((c) => (
+                                <option key={c} value={c}>
+                                  {c}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="p-2.5">
+                            <input
+                              type="number"
+                              min={1}
+                              value={r.mrp}
+                              onChange={(e) =>
+                                setRows((prev) =>
+                                  prev.map((x) =>
+                                    x.rowId === r.rowId
+                                      ? { ...x, mrp: Number(e.target.value) || 0 }
+                                      : x
+                                  )
+                                )
+                              }
+                              className="h-8 w-20 rounded-lg border border-[#E5E7EB] px-2 font-semibold"
+                            />
+                          </td>
+                          <td className="p-2.5">
+                            <input
+                              type="number"
+                              min={1}
+                              value={r.sellingPrice}
+                              onChange={(e) =>
+                                setRows((prev) =>
+                                  prev.map((x) =>
+                                    x.rowId === r.rowId
+                                      ? {
+                                          ...x,
+                                          sellingPrice: Number(e.target.value) || 0,
+                                        }
+                                      : x
+                                  )
+                                )
+                              }
+                              className={`h-8 w-24 rounded-lg border px-2 font-extrabold ${
+                                invalidPrice
+                                  ? "border-red-500 text-red-600"
+                                  : "border-[#0C831F] text-[#0C831F]"
+                              }`}
+                            />
+                          </td>
+                          <td className="p-2.5 font-semibold text-[#2874F0]">
+                            −{formatPrice(fee)} −{formatPrice(shippingCharge)}
+                          </td>
+                          <td
+                            className={`p-2.5 font-extrabold ${
+                              net > 0 ? "text-[#0C831F]" : "text-red-600"
+                            }`}
+                          >
+                            {formatPrice(net)}
+                          </td>
+                          <td className="p-2.5">
+                            <input
+                              type="number"
+                              min={0}
+                              value={r.stock}
+                              onChange={(e) =>
+                                setRows((prev) =>
+                                  prev.map((x) =>
+                                    x.rowId === r.rowId
+                                      ? { ...x, stock: Number(e.target.value) || 0 }
+                                      : x
+                                  )
+                                )
+                              }
+                              className="h-8 w-16 rounded-lg border border-[#E5E7EB] px-2"
+                            />
+                          </td>
+                          <td className="p-2.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setRows((prev) =>
+                                  prev.filter((x) => x.rowId !== r.rowId)
+                                )
+                              }
+                              className="rounded-lg p-1.5 text-red-600 hover:bg-red-50"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

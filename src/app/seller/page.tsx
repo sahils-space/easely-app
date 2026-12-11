@@ -802,7 +802,7 @@ export default function SellerHubPage() {
               [
                 { id: "overview", label: "Seller Overview", icon: IndianRupee },
                 { id: "products", label: `My Products (${myProducts.length})`, icon: Box },
-                { id: "upload", label: "Upload Catalog (CSV)", icon: UploadCloud },
+                { id: "upload", label: "Upload Catalog", icon: UploadCloud },
                 { id: "orders", label: `My Orders (${myOrders.length})`, icon: Package },
                 { id: "payouts", label: "Payouts & Warnings", icon: Wallet },
               ] as const
