@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BadgeCheck, Clock, Heart, Minus, Plus, Star } from "lucide-react";
 import { appConfig, formatPrice } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
+import { getSellerSlug } from "@/lib/shopWindows";
 import { Product } from "@/types/store";
 
 interface ProductCardProps {
@@ -123,21 +124,28 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
           </Link>
 
           <div className="mt-1 flex items-center gap-1.5 text-[10px] font-medium text-[#6B7280]">
-            {seller?.logoUrl && (
-              <img
-                src={seller.logoUrl}
-                alt={seller.storeName}
-                className="h-3.5 w-3.5 shrink-0 rounded-full border border-[#E5E7EB] object-cover"
-              />
-            )}
-            <span className="truncate">
-              {seller ? seller.storeName : appConfig.appName}
-            </span>
-            {seller?.isOfficialVerified && (
-              <BadgeCheck
-                aria-label="Official Verified Seller"
-                className="h-3.5 w-3.5 shrink-0 text-[#2874F0]"
-              />
+            {seller ? (
+              <Link
+                href={`/shop/${getSellerSlug(seller)}`}
+                className="inline-flex min-w-0 items-center gap-1.5 hover:text-[#2874F0] hover:underline"
+              >
+                {seller.logoUrl && (
+                  <img
+                    src={seller.logoUrl}
+                    alt={seller.storeName}
+                    className="h-3.5 w-3.5 shrink-0 rounded-full border border-[#E5E7EB] object-cover"
+                  />
+                )}
+                <span className="truncate">{seller.storeName}</span>
+                {seller.isOfficialVerified && (
+                  <BadgeCheck
+                    aria-label="Official Verified Seller"
+                    className="h-3.5 w-3.5 shrink-0 text-[#2874F0]"
+                  />
+                )}
+              </Link>
+            ) : (
+              <span className="truncate">{appConfig.appName}</span>
             )}
           </div>
         </div>

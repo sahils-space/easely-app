@@ -230,8 +230,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                   ...prev,
                   products: cloudProducts,
                   sellers: (res.data.sellers ?? prev.sellers).map((s: Seller) => ({
-                    ...s,
                     ...(prefs[s.id] ?? {}),
+                    ...s,
                   })),
                   orders: res.data.orders ?? prev.orders,
                   payoutLedger: res.data.payoutLedger ?? prev.payoutLedger,
