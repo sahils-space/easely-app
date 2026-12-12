@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Printer, Search, X } from "lucide-react";
+import { Printer, Search, Trash2, X } from "lucide-react";
 import { formatPrice } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
 import { Order, OrderStatus } from "@/types/store";
@@ -17,11 +17,14 @@ const TABS: Array<"All" | OrderStatus> = [
 ];
 
 export function OrdersTab() {
-  const { orders, updateOrderStatus, bulkUpdateOrderStatus } = useStore();
+  const { orders, updateOrderStatus, bulkUpdateOrderStatus, clearAllOrders } =
+    useStore();
   const [statusTab, setStatusTab] = useState<"All" | OrderStatus>("All");
   const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [drawerOrder, setDrawerOrder] = useState<Order | null>(null);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [clearingOrders, setClearingOrders] = useState(false);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -97,8 +100,59 @@ export function OrdersTab() {
           >
             <Printer className="h-3.5 w-3.5" /> Print Labels
           </button>
+          <button
+            type="button"
+            disabled={orders.length === 0}
+            onClick={() => setConfirmClearOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-600 hover:bg-red-100 disabled:opacity-40"
+          >
+            <Trash2 className="h-3.5 w-3.5" /> Clear All Orders
+          </button>
         </div>
       </div>
+
+      {/* Clear All Orders Confirmation Modal */}
+      {confirmClearOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Clear All Orders"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-2xl space-y-4 text-xs">
+            <h3 className="text-base font-extrabold text-[#111827]">
+              Clear All Orders?
+            </h3>
+            <p className="text-[#6B7280]">
+              This will permanently delete all {orders.length} order(s) and payout
+              ledger records from the database across Admin, Seller Hub, and Customer
+              accounts.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmClearOpen(false)}
+                className="rounded-xl border border-[#E5E7EB] px-4 py-2 font-bold text-[#6B7280]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={clearingOrders}
+                onClick={async () => {
+                  setClearingOrders(true);
+                  await clearAllOrders();
+                  setClearingOrders(false);
+                  setConfirmClearOpen(false);
+                }}
+                className="rounded-xl bg-red-600 px-4 py-2 font-extrabold text-white hover:bg-red-700 disabled:opacity-60"
+              >
+                {clearingOrders ? "Clearing..." : "Yes, Clear All Orders"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Orders Table */}
       <div className="overflow-x-auto rounded-2xl border border-[#E5E7EB] bg-white">

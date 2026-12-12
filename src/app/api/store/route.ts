@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { StoreSnapshot } from "@/types/store";
+import { isOwnerRequest } from "@/lib/adminSession";
 
 function getSupabaseEnv() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -332,6 +333,72 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : "Sync failed" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  const env = getSupabaseEnv();
+  if (!env) {
+    return NextResponse.json({ ok: true, cloudEnabled: false });
+  }
+
+  const { searchParams } = new URL(req.url);
+  const type = searchParams.get("type");
+  const id = searchParams.get("id");
+
+  try {
+    if (type === "product" && id) {
+      await sbFetch(
+        env.url,
+        env.serviceKey,
+        `product_reports?product_id=eq.${encodeURIComponent(id)}`,
+        { method: "DELETE" }
+      );
+      const res = await sbFetch(
+        env.url,
+        env.serviceKey,
+        `products?id=eq.${encodeURIComponent(id)}`,
+        { method: "DELETE" }
+      );
+      if (!res.ok) {
+        const msg = await res.text();
+        return NextResponse.json({ ok: false, error: msg }, { status: 500 });
+      }
+      return NextResponse.json({ ok: true, deletedId: id });
+    }
+
+    if (type === "all_products") {
+      if (!isOwnerRequest(req)) {
+        return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+      }
+      await sbFetch(env.url, env.serviceKey, "product_reports?id=neq.__none__", {
+        method: "DELETE",
+      });
+      await sbFetch(env.url, env.serviceKey, "products?id=neq.__none__", {
+        method: "DELETE",
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (type === "all_orders") {
+      if (!isOwnerRequest(req)) {
+        return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+      }
+      await sbFetch(env.url, env.serviceKey, "payout_ledger?id=neq.__none__", {
+        method: "DELETE",
+      });
+      await sbFetch(env.url, env.serviceKey, "orders?id=neq.__none__", {
+        method: "DELETE",
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    return NextResponse.json({ ok: false, error: "Invalid delete type" }, { status: 400 });
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : "Delete failed" },
       { status: 500 }
     );
   }

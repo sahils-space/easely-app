@@ -140,6 +140,7 @@ interface StoreContextValue {
   upsertProductsBulk: (newProducts: Product[]) => void;
   deleteProduct: (productId: string) => void;
   clearAllProducts: () => void;
+  clearAllOrders: () => Promise<boolean>;
   updateOrderStatus: (orderId: string, status: OrderStatus, note?: string) => void;
   bulkUpdateOrderStatus: (orderIds: string[], status: OrderStatus) => void;
   upsertZone: (zone: DeliveryZone) => void;
@@ -173,6 +174,29 @@ function saveSellerPref(sellerId: string, patch: Partial<Seller>) {
   }
 }
 
+const DELETED_PRODUCTS_KEY = "easely_deleted_products_v1";
+
+function loadDeletedProductIds(): Set<string> {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const raw = localStorage.getItem(DELETED_PRODUCTS_KEY);
+    return new Set(raw ? (JSON.parse(raw) as string[]) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function addDeletedProductId(productId: string) {
+  if (typeof window === "undefined") return;
+  try {
+    const set = loadDeletedProductIds();
+    set.add(productId);
+    localStorage.setItem(DELETED_PRODUCTS_KEY, JSON.stringify([...set]));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [snapshot, setSnapshot] = useState<StoreSnapshot>(getDefaultSnapshot);
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -197,10 +221,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             const hasCloudSellers = Array.isArray(res.data.sellers) && res.data.sellers.length > 0;
             if (hasCloudSellers) {
               const prefs = loadSellerPrefs();
+              const deletedIds = loadDeletedProductIds();
               setSnapshot((prev) => {
+                const cloudProducts = ((res.data.products ?? prev.products) as Product[]).filter(
+                  (p) => !deletedIds.has(p.id)
+                );
                 const merged: StoreSnapshot = {
                   ...prev,
-                  products: res.data.products ?? prev.products,
+                  products: cloudProducts,
                   sellers: (res.data.sellers ?? prev.sellers).map((s: Seller) => ({
                     ...s,
                     ...(prefs[s.id] ?? {}),
@@ -232,7 +260,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     // Cross-tab sync so /admin and /seller edits reflect immediately across tabs
     const onStorage = (e: StorageEvent) => {
-      if (e.key === "omnimart_store_v12") {
+      if (e.key === "omnimart_store_v13") {
         setSnapshot(loadStoreSnapshot());
       }
       if (e.key === "omnimart_cart_v1") {
@@ -801,21 +829,58 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const deleteProduct = useCallback(
     (productId: string) => {
-      updateSnapshot((prev) => ({
-        ...prev,
-        products: prev.products.filter((p) => p.id !== productId),
-      }));
+      addDeletedProductId(productId);
+      setSnapshot((prev) => {
+        const next: StoreSnapshot = {
+          ...prev,
+          products: prev.products.filter((p) => p.id !== productId),
+          reports: prev.reports.filter((r) => r.productId !== productId),
+        };
+        saveStoreSnapshot(next);
+        return next;
+      });
+      fetch(`/api/store?type=product&id=${encodeURIComponent(productId)}`, {
+        method: "DELETE",
+      }).catch(() => undefined);
     },
-    [updateSnapshot]
+    []
   );
 
   const clearAllProducts = useCallback(() => {
-    updateSnapshot((prev) => ({
-      ...prev,
-      products: [],
-    }));
+    setSnapshot((prev) => {
+      const next: StoreSnapshot = {
+        ...prev,
+        products: [],
+      };
+      saveStoreSnapshot(next);
+      return next;
+    });
     clearCart();
-  }, [updateSnapshot, clearCart]);
+    fetch("/api/store?type=all_products", { method: "DELETE" }).catch(
+      () => undefined
+    );
+  }, [clearCart]);
+
+  const clearAllOrders = useCallback(async (): Promise<boolean> => {
+    try {
+      const res = await fetch("/api/store?type=all_orders", {
+        method: "DELETE",
+      });
+      if (!res.ok) return false;
+      setSnapshot((prev) => {
+        const next: StoreSnapshot = {
+          ...prev,
+          orders: [],
+          payoutLedger: [],
+        };
+        saveStoreSnapshot(next);
+        return next;
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
 
   const updateOrderStatus = useCallback(
     (orderId: string, status: OrderStatus, note?: string) => {
@@ -1318,6 +1383,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         upsertProductsBulk,
         deleteProduct,
         clearAllProducts,
+        clearAllOrders,
         updateOrderStatus,
         bulkUpdateOrderStatus,
         upsertZone,
