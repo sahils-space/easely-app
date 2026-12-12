@@ -411,10 +411,42 @@ export function SellersTab() {
                 Location: {drawerSeller.district} ({drawerSeller.pincode})
               </p>
               <p>
+                Order Notification Email:{" "}
+                {drawerSeller.orderNotificationEmail || drawerSeller.email}
+              </p>
+              <p>
                 Commission Override:{" "}
                 {drawerSeller.customCommissionPct !== undefined
                   ? `${drawerSeller.customCommissionPct}%`
                   : "Using Category / Global Default"}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3 space-y-1">
+              <p className="font-bold text-[#111827]">Payout Account Details</p>
+              <p>
+                UPI ID:{" "}
+                <span className="font-semibold">
+                  {drawerSeller.payoutDetails?.upiId ||
+                    drawerSeller.upiId ||
+                    "Not provided"}
+                </span>
+              </p>
+              <p>
+                Bank Account:{" "}
+                <span className="font-semibold">
+                  {drawerSeller.payoutDetails?.bankAccount ||
+                    drawerSeller.bankAccount ||
+                    "Not provided"}
+                </span>
+              </p>
+              <p>
+                IFSC Code:{" "}
+                <span className="font-semibold">
+                  {drawerSeller.payoutDetails?.ifscCode ||
+                    drawerSeller.ifscCode ||
+                    "Not provided"}
+                </span>
               </p>
             </div>
 

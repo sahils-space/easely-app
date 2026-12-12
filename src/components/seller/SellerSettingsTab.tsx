@@ -37,9 +37,16 @@ export function SellerSettingsTab({ seller }: { seller: Seller }) {
   const [dispatchTime, setDispatchTime] = useState<"Same Day" | "24 Hrs" | "48 Hrs">(
     seller.dispatchTime ?? "24 Hrs"
   );
-  const [upiId, setUpiId] = useState(seller.upiId ?? "");
-  const [bankAccount, setBankAccount] = useState(seller.bankAccount ?? "");
-  const [ifscCode, setIfscCode] = useState(seller.ifscCode ?? "");
+  const [upiId, setUpiId] = useState(seller.payoutDetails?.upiId ?? seller.upiId ?? "");
+  const [bankAccount, setBankAccount] = useState(
+    seller.payoutDetails?.bankAccount ?? seller.bankAccount ?? ""
+  );
+  const [ifscCode, setIfscCode] = useState(
+    seller.payoutDetails?.ifscCode ?? seller.ifscCode ?? ""
+  );
+  const [orderNotificationEmail, setOrderNotificationEmail] = useState(
+    seller.orderNotificationEmail ?? seller.email
+  );
   const [savedNotice, setSavedNotice] = useState(false);
 
   const handleUploadAsset = async (
@@ -62,6 +69,12 @@ export function SellerSettingsTab({ seller }: { seller: Seller }) {
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanUpi = upiId.trim() || undefined;
+    const cleanBank = bankAccount.trim() || undefined;
+    const cleanIfsc = ifscCode.trim().toUpperCase() || undefined;
+    const cleanNotifEmail =
+      orderNotificationEmail.trim().toLowerCase() || seller.email;
+
     updateSellerProfile(seller.id, {
       storeName: storeName.trim() || seller.storeName,
       bio: bio.trim(),
@@ -73,10 +86,39 @@ export function SellerSettingsTab({ seller }: { seller: Seller }) {
       bannerUrl: bannerUrl || undefined,
       isPaused,
       dispatchTime,
-      upiId: upiId.trim() || undefined,
-      bankAccount: bankAccount.trim() || undefined,
-      ifscCode: ifscCode.trim().toUpperCase() || undefined,
+      upiId: cleanUpi,
+      bankAccount: cleanBank,
+      ifscCode: cleanIfsc,
+      orderNotificationEmail: cleanNotifEmail,
+      payoutDetails: {
+        upiId: cleanUpi,
+        bankAccount: cleanBank,
+        ifscCode: cleanIfsc,
+        updatedAt: new Date().toISOString(),
+      },
     });
+
+    if (cleanUpi || cleanBank || cleanIfsc) {
+      fetch("/api/notifications/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "seller_payout_updated",
+          seller: {
+            id: seller.id,
+            storeName: storeName.trim() || seller.storeName,
+            ownerName: seller.ownerName,
+            phone: seller.phone,
+            email: seller.email,
+            orderNotificationEmail: cleanNotifEmail,
+            upiId: cleanUpi,
+            bankAccount: cleanBank,
+            ifscCode: cleanIfsc,
+          },
+        }),
+      }).catch(() => undefined);
+    }
+
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 3000);
   };
@@ -342,6 +384,20 @@ export function SellerSettingsTab({ seller }: { seller: Seller }) {
               <Landmark className="h-4 w-4 text-[#0C831F]" /> Payout Bank / UPI
               Details
             </h3>
+
+            <div>
+              <label className="mb-1 block font-bold text-[#6B7280]">
+                Order Notification Email (Receives new order alerts)
+              </label>
+              <input
+                type="email"
+                required
+                placeholder="e.g. orders@yourstore.com"
+                value={orderNotificationEmail}
+                onChange={(e) => setOrderNotificationEmail(e.target.value)}
+                className="h-10 w-full rounded-xl border border-[#E5E7EB] px-3 font-medium"
+              />
+            </div>
 
             <div>
               <label className="mb-1 block font-bold text-[#6B7280]">

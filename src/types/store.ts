@@ -77,6 +77,13 @@ export interface Seller {
   upiId?: string;
   bankAccount?: string;
   ifscCode?: string;
+  orderNotificationEmail?: string;
+  payoutDetails?: {
+    upiId?: string;
+    bankAccount?: string;
+    ifscCode?: string;
+    updatedAt?: string;
+  };
 }
 
 export interface CommissionConfig {

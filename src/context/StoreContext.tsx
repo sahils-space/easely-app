@@ -788,6 +788,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           // ignore storage failures
         }
       }
+
+      // Trigger dual order notification emails (Seller + Platform Owner)
+      const sellerContacts = newPayouts.map((p) => {
+        const s = snapshot.sellers.find((x) => x.id === p.sellerId);
+        return {
+          sellerId: p.sellerId,
+          storeName: p.sellerName,
+          notificationEmail: s?.orderNotificationEmail || s?.email || "",
+        };
+      });
+      fetch("/api/notifications/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "order_placed",
+          order,
+          payouts: newPayouts,
+          sellerContacts,
+        }),
+      }).catch(() => undefined);
+
       return order;
     },
     [
