@@ -30,18 +30,10 @@ export default function AccountPage() {
   } = useStore();
 
   const [tab, setTab] = useState<"orders" | "wishlist" | "addresses">("orders");
-  const [nameInput, setNameInput] = useState(customer.name);
-  const [phoneInput, setPhoneInput] = useState(customer.phone);
-  const [emailInput, setEmailInput] = useState(customer.email);
 
   const wishlistProducts = products.filter((p) =>
     customer.wishlist.includes(p.id)
   );
-
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    loginCustomer(nameInput, phoneInput, emailInput);
-  };
 
   const handleReorder = (orderId: string) => {
     const order = userOrders.find((o) => o.id === orderId);
@@ -108,51 +100,12 @@ export default function AccountPage() {
 
             <EmailOtpGoogleAuth
               nextPath="/account"
-              defaultEmail={emailInput}
               title="Verify with Google or Email OTP"
-              subtitle="Enter your Gmail or email address to receive a one-time code."
+              subtitle="Enter your email address to receive a one-time code."
               onVerified={(user) => {
-                loginCustomer(user.name, phoneInput, user.email);
+                loginCustomer(user.name, "", user.email);
               }}
             />
-
-            <details className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3">
-              <summary className="cursor-pointer text-xs font-bold text-[#6B7280]">
-                Or quick phone/name sign-in
-              </summary>
-              <form
-                onSubmit={handleLogin}
-                className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-4"
-              >
-                <input
-                  type="text"
-                  placeholder="Full Name"
-                  value={nameInput}
-                  onChange={(e) => setNameInput(e.target.value)}
-                  className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-medium"
-                />
-                <input
-                  type="tel"
-                  placeholder="Phone Number"
-                  value={phoneInput}
-                  onChange={(e) => setPhoneInput(e.target.value)}
-                  className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-medium"
-                />
-                <input
-                  type="email"
-                  placeholder="Email"
-                  value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-medium"
-                />
-                <button
-                  type="submit"
-                  className="h-10 rounded-xl bg-[#0C831F] text-xs font-extrabold text-white hover:bg-[#096A19]"
-                >
-                  Continue
-                </button>
-              </form>
-            </details>
           </div>
         )}
       </div>

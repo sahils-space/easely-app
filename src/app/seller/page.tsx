@@ -81,8 +81,7 @@ export default function SellerHubPage() {
   } = useStore();
 
   const [activeSellerId, setActiveSellerId] = useState<string>("");
-  const [authMode, setAuthMode] = useState<"register" | "signin">("register");
-  const [signInIdentifier, setSignInIdentifier] = useState("");
+  const [authMode, setAuthMode] = useState<"register" | "signin">("signin");
   const [signInError, setSignInError] = useState("");
 
   const [activeTab, setActiveTab] = useState<SellerTab>("overview");
@@ -313,23 +312,6 @@ export default function SellerHubPage() {
     }
   };
 
-  const handleSellerSignIn = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSignInError("");
-    const q = signInIdentifier.trim().toLowerCase();
-    const match = sellers.find(
-      (s) => s.phone.toLowerCase() === q || s.email.toLowerCase() === q
-    );
-    if (!match) {
-      setSignInError(
-        `No seller found with "${signInIdentifier.trim()}". Apply as a new seller or contact ${appConfig.supportPhone}.`
-      );
-      return;
-    }
-    selectSellerSession(match.id);
-    setSignInIdentifier("");
-  };
-
   // Unauthenticated Seller Onboarding / Sign-In Screen
   if (!currentSeller) {
     return (
@@ -345,24 +327,12 @@ export default function SellerHubPage() {
                   Sell on {appConfig.appName} — Seller Hub
                 </h1>
                 <p className="text-xs text-[#6B7280]">
-                  One-time onboarding fee: {formatPrice(appConfig.sellerRegistrationFee)} • Flat{" "}
-                  {appConfig.defaultCommissionPercent}% platform commission
+                  Sign in to manage your store, products, and orders.
                 </p>
               </div>
             </div>
 
             <div className="flex gap-1.5 rounded-xl bg-[#F4F6F8] p-1 text-xs">
-              <button
-                type="button"
-                onClick={() => setAuthMode("register")}
-                className={`rounded-lg px-3 py-1.5 font-bold ${
-                  authMode === "register"
-                    ? "bg-white text-[#111827] shadow-xs"
-                    : "text-[#6B7280]"
-                }`}
-              >
-                New Seller ({formatPrice(appConfig.sellerRegistrationFee)})
-              </button>
               <button
                 type="button"
                 onClick={() => setAuthMode("signin")}
@@ -372,7 +342,18 @@ export default function SellerHubPage() {
                     : "text-[#6B7280]"
                 }`}
               >
-                Existing Seller Sign-In
+                Seller Sign-In
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthMode("register")}
+                className={`rounded-lg px-3 py-1.5 font-bold ${
+                  authMode === "register"
+                    ? "bg-white text-[#111827] shadow-xs"
+                    : "text-[#6B7280]"
+                }`}
+              >
+                Register Store
               </button>
             </div>
           </div>
@@ -504,7 +485,7 @@ export default function SellerHubPage() {
               <EmailOtpGoogleAuth
                 nextPath="/seller"
                 title="Seller Sign-In with Google or Email OTP"
-                subtitle="Sign in with your registered seller email (e.g. sahilsspace20@gmail.com) via Google or 6-digit Email OTP."
+                subtitle="Sign in with your registered seller email via Google or 6-digit Email OTP."
                 onVerified={(user) => {
                   const cleanEmail = user.email.trim().toLowerCase();
                   const match = sellers.find(
@@ -512,7 +493,7 @@ export default function SellerHubPage() {
                   );
                   if (!match) {
                     setSignInError(
-                      `No seller account found for "${cleanEmail}". Apply as a New Seller (${formatPrice(appConfig.sellerRegistrationFee)}) or contact ${appConfig.supportPhone}.`
+                      `No seller account found for "${cleanEmail}". Please register your store or contact ${appConfig.supportPhone}.`
                     );
                     return;
                   }
@@ -520,33 +501,6 @@ export default function SellerHubPage() {
                   selectSellerSession(match.id);
                 }}
               />
-
-              <form
-                onSubmit={handleSellerSignIn}
-                className="space-y-3 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3 text-xs"
-              >
-                <div>
-                  <label className="mb-1 block font-bold text-[#6B7280]">
-                    Or Quick Sign-In with Registered Phone / Email
-                  </label>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <input
-                      type="text"
-                      required
-                      value={signInIdentifier}
-                      onChange={(e) => setSignInIdentifier(e.target.value)}
-                      placeholder="Enter your store phone or email"
-                      className="h-10 flex-1 rounded-xl border border-[#E5E7EB] bg-white px-3 font-medium"
-                    />
-                    <button
-                      type="submit"
-                      className="h-10 rounded-xl bg-[#2874F0] px-5 font-extrabold text-white hover:bg-[#1D4ED8]"
-                    >
-                      Access My Seller Store
-                    </button>
-                  </div>
-                </div>
-              </form>
 
               {signInError && (
                 <p className="text-xs font-semibold text-red-600">{signInError}</p>

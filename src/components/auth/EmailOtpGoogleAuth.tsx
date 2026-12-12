@@ -184,7 +184,7 @@ export function EmailOtpGoogleAuth({
             <input
               type="email"
               required
-              placeholder="Enter your Gmail / Email (e.g. sahilsspace20@gmail.com)"
+              placeholder="Enter your email address (e.g. name@example.com)"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="h-10 w-full rounded-xl border border-[#E5E7EB] pl-9 pr-3 text-xs font-medium outline-none focus:border-[#0C831F]"
