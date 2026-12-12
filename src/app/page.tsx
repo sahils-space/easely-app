@@ -59,7 +59,7 @@ export default function HomePage() {
               return (
                 <Link
                   key={store.id}
-                  href={`/shop/${getSellerSlug(store)}`}
+                  href={`/shop/${getSellerSlug(store, sellers)}`}
                   className="group flex items-center justify-between gap-3 rounded-2xl border border-[#E5E7EB] bg-gradient-to-r from-[#F8FAFC] to-[#EFF6FF] p-3.5 transition-all hover:border-[#2874F0] hover:shadow-md"
                 >
                   <div className="flex min-w-0 items-center gap-3">

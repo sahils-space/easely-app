@@ -229,10 +229,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                 const merged: StoreSnapshot = {
                   ...prev,
                   products: cloudProducts,
-                  sellers: (res.data.sellers ?? prev.sellers).map((s: Seller) => ({
-                    ...(prefs[s.id] ?? {}),
-                    ...s,
-                  })),
+                  sellers: (res.data.sellers ?? prev.sellers).map((s: Seller) => {
+                    const p = prefs[s.id] ?? {};
+                    return {
+                      ...s,
+                      logoUrl: p.logoUrl ?? s.logoUrl,
+                      bannerUrl: p.bannerUrl ?? s.bannerUrl,
+                      bio: p.bio ?? s.bio,
+                      pickupAddress: p.pickupAddress ?? s.pickupAddress,
+                      isPaused: p.isPaused ?? s.isPaused,
+                      dispatchTime: p.dispatchTime ?? s.dispatchTime,
+                      upiId: p.upiId ?? s.upiId,
+                      bankAccount: p.bankAccount ?? s.bankAccount,
+                      ifscCode: p.ifscCode ?? s.ifscCode,
+                      orderNotificationEmail:
+                        p.orderNotificationEmail ?? s.orderNotificationEmail,
+                      payoutDetails: p.payoutDetails ?? s.payoutDetails,
+                    };
+                  }),
                   orders: res.data.orders ?? prev.orders,
                   payoutLedger: res.data.payoutLedger ?? prev.payoutLedger,
                   reports: res.data.reports ?? prev.reports,

@@ -1,16 +1,37 @@
 import type { Product, Seller } from "@/types/store";
 
-export function getSellerSlug(seller: Pick<Seller, "id" | "storeName">): string {
-  const slug = String(seller.storeName || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return slug || seller.id;
+export function getSellerSlug(
+  seller: Pick<Seller, "id" | "storeName">,
+  allSellers?: Array<Pick<Seller, "id" | "storeName">>
+): string {
+  const base =
+    String(seller.storeName || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || seller.id;
+
+  if (!allSellers || allSellers.length <= 1) return base;
+
+  const sameBase = allSellers.filter((s) => {
+    const sBase =
+      String(s.storeName || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || s.id;
+    return sBase === base;
+  });
+
+  if (sameBase.length <= 1) return base;
+  const idx = sameBase.findIndex((s) => s.id === seller.id);
+  return idx <= 0 ? base : `${base}-${idx + 1}`;
 }
 
 export function findSellerBySlug(sellers: Seller[], sellerSlug: string): Seller | undefined {
   const normalized = String(sellerSlug || "").trim().toLowerCase();
   if (!normalized) return undefined;
+
+  const byUniqueSlug = sellers.find((s) => getSellerSlug(s, sellers) === normalized);
+  if (byUniqueSlug) return byUniqueSlug;
 
   const bySlug = sellers.find((s) => getSellerSlug(s) === normalized);
   if (bySlug) return bySlug;
@@ -232,23 +253,67 @@ export const JK_STUDY_HUB_WINDOWS: ShopWindow[] = [
   },
 ];
 
+const CATEGORY_LABELS: Record<string, string> = {
+  groceries: "Groceries & Daily",
+  electronics: "Electronics",
+  fashion: "Fashion",
+  books: "Books & Study",
+  "home-kitchen": "Home & Kitchen",
+  "personal-care": "Personal Care",
+  "snacks-drinks": "Snacks & Drinks",
+  "sports-toys": "Sports & Toys",
+};
+
 export function buildGenericSellerWindows(sellerProducts: Product[]): ShopWindow[] {
-  const categories = Array.from(new Set(sellerProducts.map((p) => p.subcategory || p.categorySlug)));
+  const categorySlugs = Array.from(new Set(sellerProducts.map((p) => p.categorySlug)));
+
+  // If seller has multiple categories, make each Category a Window with Subcategory Sub-Windows.
+  // If seller has only 1 category, make each Subcategory a Window so the store stays neatly organized.
+  const dynamicWindows: ShopWindow[] =
+    categorySlugs.length > 1
+      ? categorySlugs.map((catSlug) => {
+          const catProducts = sellerProducts.filter((p) => p.categorySlug === catSlug);
+          const subs = Array.from(
+            new Set(catProducts.map((p) => p.subcategory).filter(Boolean))
+          );
+          const label = CATEGORY_LABELS[catSlug] || catSlug;
+          return {
+            id: `cat-${catSlug}`,
+            label,
+            description: `Browse ${label} (${catProducts.length} items)`,
+            match: (p: Product) => p.categorySlug === catSlug,
+            subWindows:
+              subs.length > 1
+                ? [
+                    { id: `all-${catSlug}`, label: `All ${label}`, match: () => true },
+                    ...subs.map((sub) => ({
+                      id: `sub-${sub.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+                      label: sub,
+                      match: (p: Product) => p.subcategory === sub,
+                    })),
+                  ]
+                : [],
+          };
+        })
+      : Array.from(new Set(sellerProducts.map((p) => p.subcategory || p.categorySlug))).map(
+          (sub) => ({
+            id: sub.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+            label: sub,
+            description: `All ${sub} items`,
+            match: (p: Product) => (p.subcategory || p.categorySlug) === sub,
+            subWindows: [],
+          })
+        );
+
   return [
     {
       id: "all",
       label: "All Store Items",
-      description: "Browse everything available in this official store",
+      description: "Browse everything available in this store",
       match: () => true,
       subWindows: [],
     },
-    ...categories.map((cat) => ({
-      id: cat.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-      label: cat,
-      description: `All ${cat} items`,
-      match: (p: Product) => (p.subcategory || p.categorySlug) === cat,
-      subWindows: [],
-    })),
+    ...dynamicWindows,
   ];
 }
 

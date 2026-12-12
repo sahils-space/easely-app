@@ -1,15 +1,19 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
   BadgeCheck,
   Ban,
   Bell,
   Box,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   Edit3,
+  ExternalLink,
   IndianRupee,
   LogOut,
   MessageCircle,
@@ -32,6 +36,7 @@ import {
 } from "lucide-react";
 import { appConfig, formatPrice } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
+import { getSellerSlug } from "@/lib/shopWindows";
 import { CategorySlug, OrderStatus, Product } from "@/types/store";
 import {
   createRazorpayOrder,
@@ -91,6 +96,7 @@ export default function SellerHubPage() {
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [showNotifications, setShowNotifications] = useState(false);
   const [sellerToast, setSellerToast] = useState<string | null>(null);
+  const [shopCopied, setShopCopied] = useState(false);
 
   // Registration form
   const [regStore, setRegStore] = useState("");
@@ -593,6 +599,37 @@ export default function SellerHubPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {!isLocked && (
+              <>
+                <Link
+                  href={`/shop/${getSellerSlug(currentSeller, sellers)}`}
+                  target="_blank"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0C831F] px-3 text-xs font-extrabold text-white shadow-sm hover:bg-[#096A19]"
+                >
+                  View My Live Shop → <ExternalLink className="h-3.5 w-3.5" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = `${window.location.origin}/shop/${getSellerSlug(currentSeller, sellers)}`;
+                    navigator.clipboard?.writeText(url).catch(() => undefined);
+                    setShopCopied(true);
+                    setTimeout(() => setShopCopied(false), 2000);
+                  }}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-bold text-[#111827] hover:bg-[#F9FAFB]"
+                >
+                  {shopCopied ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[#0C831F]" /> Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5 text-[#6B7280]" /> Copy Shop Link
+                    </>
+                  )}
+                </button>
+              </>
+            )}
             {!isLocked && (
               <div className="relative">
                 <button

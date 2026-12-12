@@ -265,12 +265,14 @@ export function SellersTab() {
                             onClick={() => toggleSellerVerified(s.id)}
                             className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
                               s.isOfficialVerified
-                                ? "border-[#2874F0] bg-[#EFF6FF] text-[#2874F0]"
-                                : "border-[#E5E7EB] bg-white text-[#111827] hover:border-[#2874F0]"
+                                ? "border-[#2874F0] bg-[#EFF6FF] text-[#2874F0] hover:bg-blue-100"
+                                : "border-[#0C831F] bg-[#ECFDF5] text-[#0C831F] hover:bg-emerald-100"
                             }`}
                           >
                             <BadgeCheck className="h-3 w-3" />
-                            {s.isOfficialVerified ? "Verified ✓" : "Verify"}
+                            {s.isOfficialVerified
+                              ? "Revoke Verified"
+                              : "Make Official Verified ✓"}
                           </button>
                           <button
                             type="button"
@@ -402,6 +404,35 @@ export function SellersTab() {
                 </p>
               </div>
             </div>
+
+            {drawerSeller.status === "active" && (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-3">
+                <div>
+                  <p className="font-bold text-[#111827]">
+                    Official Store Verification
+                  </p>
+                  <p className="text-[11px] text-[#6B7280]">
+                    {drawerSeller.isOfficialVerified
+                      ? "Badge active across shop, cards & homepage"
+                      : "Grant Official Verified badge & homepage feature"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => toggleSellerVerified(drawerSeller.id)}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-xl px-3 py-2 text-xs font-extrabold transition-colors ${
+                    drawerSeller.isOfficialVerified
+                      ? "border border-[#2874F0] bg-[#EFF6FF] text-[#2874F0] hover:bg-blue-100"
+                      : "bg-[#2874F0] text-white hover:bg-[#1D5ED8]"
+                  }`}
+                >
+                  <BadgeCheck className="h-3.5 w-3.5" />
+                  {drawerSeller.isOfficialVerified
+                    ? "Revoke Verified"
+                    : "Make Official Verified ✓"}
+                </button>
+              </div>
+            )}
 
             <div className="rounded-xl border border-[#E5E7EB] p-3 space-y-1">
               <p className="font-bold text-[#111827]">KYC & Store Details</p>
