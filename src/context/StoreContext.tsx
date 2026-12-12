@@ -123,6 +123,7 @@ interface StoreContextValue {
     transactionRef: string
   ) => void;
   approveSeller: (sellerId: string) => void;
+  updateSellerProfile: (sellerId: string, patch: Partial<Seller>) => void;
   rejectSeller: (sellerId: string) => void;
   toggleSellerVerified: (sellerId: string) => void;
   blockSeller: (sellerId: string, reason: string) => void;
@@ -149,6 +150,29 @@ interface StoreContextValue {
 
 const StoreContext = createContext<StoreContextValue | null>(null);
 
+const SELLER_PREFS_KEY = "easely_seller_prefs_v1";
+
+function loadSellerPrefs(): Record<string, Partial<Seller>> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(SELLER_PREFS_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, Partial<Seller>>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveSellerPref(sellerId: string, patch: Partial<Seller>) {
+  if (typeof window === "undefined") return;
+  try {
+    const all = loadSellerPrefs();
+    all[sellerId] = { ...(all[sellerId] ?? {}), ...patch };
+    localStorage.setItem(SELLER_PREFS_KEY, JSON.stringify(all));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [snapshot, setSnapshot] = useState<StoreSnapshot>(getDefaultSnapshot);
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -172,11 +196,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           if (res?.tablesReady && res?.data) {
             const hasCloudSellers = Array.isArray(res.data.sellers) && res.data.sellers.length > 0;
             if (hasCloudSellers) {
+              const prefs = loadSellerPrefs();
               setSnapshot((prev) => {
                 const merged: StoreSnapshot = {
                   ...prev,
                   products: res.data.products ?? prev.products,
-                  sellers: res.data.sellers ?? prev.sellers,
+                  sellers: (res.data.sellers ?? prev.sellers).map((s: Seller) => ({
+                    ...s,
+                    ...(prefs[s.id] ?? {}),
+                  })),
                   orders: res.data.orders ?? prev.orders,
                   payoutLedger: res.data.payoutLedger ?? prev.payoutLedger,
                   reports: res.data.reports ?? prev.reports,
@@ -204,7 +232,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     // Cross-tab sync so /admin and /seller edits reflect immediately across tabs
     const onStorage = (e: StorageEvent) => {
-      if (e.key === "omnimart_store_v11") {
+      if (e.key === "omnimart_store_v12") {
         setSnapshot(loadStoreSnapshot());
       }
       if (e.key === "omnimart_cart_v1") {
@@ -257,8 +285,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return snapshot.products.filter((p) => {
       if (!p.isActive) return false;
       const seller = sellerMap.get(p.sellerId);
-      // If product belongs to an existing seller, require seller.status === "active"
-      if (seller) return seller.status === "active";
+      // If product belongs to an existing seller, require seller.status === "active" and not paused
+      if (seller) return seller.status === "active" && !seller.isPaused;
       // Platform-owned or unlinked products render cleanly under main store name
       return true;
     });
@@ -1034,6 +1062,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [updateSnapshot]
   );
 
+  const updateSellerProfile = useCallback(
+    (sellerId: string, patch: Partial<Seller>) => {
+      saveSellerPref(sellerId, patch);
+      updateSnapshot((prev) => ({
+        ...prev,
+        sellers: prev.sellers.map((s) =>
+          s.id === sellerId ? { ...s, ...patch } : s
+        ),
+      }));
+    },
+    [updateSnapshot]
+  );
+
   const rejectSeller = useCallback(
     (sellerId: string) => {
       updateSnapshot((prev) => ({
@@ -1264,6 +1305,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         registerSeller,
         submitSellerFeePayment,
         approveSeller,
+        updateSellerProfile,
         rejectSeller,
         toggleSellerVerified,
         blockSeller,

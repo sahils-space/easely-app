@@ -1,0 +1,880 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  Box,
+  CheckCircle2,
+  Edit3,
+  IndianRupee,
+  Package,
+  Plus,
+  Printer,
+  Search,
+  Settings,
+  Sparkles,
+  Trash2,
+  UploadCloud,
+  Wallet,
+  X,
+} from "lucide-react";
+import { appConfig, formatPrice } from "@/config/appConfig";
+import { useStore } from "@/context/StoreContext";
+import { OrderStatus, Product, Seller } from "@/types/store";
+import { AdvancedProductUploader } from "@/components/seller/AdvancedProductUploader";
+import { BulkCatalogUpload } from "@/components/seller/BulkCatalogUpload";
+import { SellerSettingsTab } from "@/components/seller/SellerSettingsTab";
+
+type SellerTab =
+  | "overview"
+  | "products"
+  | "add-product"
+  | "upload"
+  | "orders"
+  | "payouts"
+  | "settings";
+
+type SellerOrderFilter =
+  | "All"
+  | "Pending"
+  | "Packed"
+  | "Ready to Ship"
+  | "Shipped"
+  | "Delivered"
+  | "Cancelled"
+  | "Returned";
+
+export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
+  const {
+    products,
+    orders,
+    payoutLedger,
+    getEffectiveCommissionPct,
+    upsertProduct,
+    deleteProduct,
+    updateOrderStatus,
+  } = useStore();
+
+  const [activeTab, setActiveTab] = useState<SellerTab>("overview");
+  const [orderFilter, setOrderFilter] = useState<SellerOrderFilter>("All");
+  const [inventoryQuery, setInventoryQuery] = useState("");
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [sellerToast, setSellerToast] = useState<string | null>(null);
+
+  const myProducts = useMemo(
+    () => products.filter((p) => p.sellerId === seller.id),
+    [products, seller.id]
+  );
+
+  const myOrders = useMemo(
+    () =>
+      orders.filter((o) => o.items.some((i) => i.sellerId === seller.id)),
+    [orders, seller.id]
+  );
+
+  const filteredOrders = useMemo(
+    () =>
+      myOrders.filter((o) =>
+        orderFilter === "All" ? true : o.status === orderFilter
+      ),
+    [myOrders, orderFilter]
+  );
+
+  const myPayouts = useMemo(
+    () => payoutLedger.filter((p) => p.sellerId === seller.id),
+    [payoutLedger, seller.id]
+  );
+
+  const grossSales = myPayouts.reduce((acc, p) => acc + p.grossAmount, 0);
+  const commissionDeducted = myPayouts.reduce(
+    (acc, p) => acc + p.platformCommission,
+    0
+  );
+  const netEarnings = myPayouts.reduce((acc, p) => acc + p.netSellerPayout, 0);
+  const pendingOrdersCount = myOrders.filter(
+    (o) => o.status === "Pending" || o.status === "Packed"
+  ).length;
+
+  const todayPrefix = new Date().toISOString().slice(0, 10);
+  const todayOrdersCount = myOrders.filter((o) =>
+    o.createdAt.startsWith(todayPrefix)
+  ).length;
+  const activeListingsCount = myProducts.filter((p) => p.isActive).length;
+  const lowStockCount = myProducts.filter(
+    (p) => (p.variants[0]?.stock ?? 0) > 0 && (p.variants[0]?.stock ?? 0) <= 5
+  ).length;
+  const outOfStockCount = myProducts.filter(
+    (p) => (p.variants[0]?.stock ?? 0) === 0
+  ).length;
+
+  const profileChecks = [
+    Boolean(seller.logoUrl),
+    Boolean(seller.bannerUrl),
+    Boolean(seller.bio),
+    Boolean(seller.pickupAddress),
+    Boolean(seller.upiId || seller.bankAccount),
+  ];
+  const profileCompletionPct = Math.round(
+    (profileChecks.filter(Boolean).length / profileChecks.length) * 100
+  );
+
+  const filteredInventory = useMemo(() => {
+    const q = inventoryQuery.trim().toLowerCase();
+    if (!q) return myProducts;
+    return myProducts.filter(
+      (p) =>
+        p.title.toLowerCase().includes(q) ||
+        p.subcategory.toLowerCase().includes(q) ||
+        p.variants.some((v) => v.sku?.toLowerCase().includes(q))
+    );
+  }, [myProducts, inventoryQuery]);
+
+  const selectedOrder = useMemo(
+    () => myOrders.find((o) => o.id === selectedOrderId) ?? null,
+    [myOrders, selectedOrderId]
+  );
+
+  const handleInlineUpdateProduct = (
+    p: Product,
+    patch: { price?: number; mrp?: number; stock?: number; isActive?: boolean }
+  ) => {
+    const nextVariants = [...p.variants];
+    if (nextVariants[0]) {
+      nextVariants[0] = {
+        ...nextVariants[0],
+        price:
+          patch.price !== undefined
+            ? Math.max(1, patch.price)
+            : nextVariants[0].price,
+        mrp:
+          patch.mrp !== undefined ? Math.max(1, patch.mrp) : nextVariants[0].mrp,
+        stock:
+          patch.stock !== undefined
+            ? Math.max(0, patch.stock)
+            : nextVariants[0].stock,
+      };
+    }
+    upsertProduct({
+      ...p,
+      variants: nextVariants,
+      isActive: patch.isActive !== undefined ? patch.isActive : p.isActive,
+    });
+  };
+
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* Enterprise Dark/Slate Left Sidebar */}
+        <aside className="lg:col-span-3">
+          <div className="no-scrollbar flex gap-1.5 overflow-x-auto rounded-2xl bg-[#0F172A] p-2.5 text-white lg:sticky lg:top-20 lg:flex-col lg:p-3">
+            {(
+              [
+                { id: "overview", label: "Dashboard Overview", icon: IndianRupee },
+                {
+                  id: "products",
+                  label: `Inventory (${myProducts.length})`,
+                  icon: Box,
+                },
+                {
+                  id: "add-product",
+                  label: "Add / Upload Product",
+                  icon: Sparkles,
+                },
+                { id: "upload", label: "Bulk CSV / Batch", icon: UploadCloud },
+                { id: "orders", label: `Orders (${myOrders.length})`, icon: Package },
+                {
+                  id: "payouts",
+                  label: "Payouts & Performance",
+                  icon: Wallet,
+                },
+                { id: "settings", label: "Store Settings", icon: Settings },
+              ] as const
+            ).map((t) => {
+              const Icon = t.icon;
+              const active = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    if (t.id !== "add-product") setEditingProduct(null);
+                    setActiveTab(t.id);
+                  }}
+                  className={`inline-flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-bold transition ${
+                    active
+                      ? "bg-[#0C831F] text-white shadow-sm"
+                      : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+
+        {/* Main Workspace */}
+        <div className="space-y-5 lg:col-span-9">
+          {sellerToast && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-[#0C831F]">
+              <span className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0" /> {sellerToast}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSellerToast(null)}
+                className="text-[#0C831F]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
+          {activeTab === "overview" && (
+            <div className="space-y-5">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {[
+                  {
+                    label: "Today's Orders",
+                    val: String(todayOrdersCount),
+                    sub: "New orders today",
+                  },
+                  {
+                    label: "Pending Dispatch",
+                    val: String(pendingOrdersCount),
+                    sub: "Needs packing/shipping",
+                  },
+                  {
+                    label: "Gross Sales",
+                    val: formatPrice(grossSales),
+                    sub: `${myOrders.length} total orders`,
+                  },
+                  {
+                    label: "Net Earnings",
+                    val: formatPrice(netEarnings),
+                    sub: `After ${appConfig.defaultCommissionPercent}% + ${formatPrice(appConfig.shippingFeePerOrder)}`,
+                  },
+                  {
+                    label: "Active Listings",
+                    val: `${activeListingsCount}/${myProducts.length}`,
+                    sub: seller.isPaused ? "Store Paused" : "Live on storefront",
+                  },
+                  {
+                    label: "Low Stock Alerts",
+                    val: String(lowStockCount + outOfStockCount),
+                    sub: `${outOfStockCount} out of stock`,
+                  },
+                ].map((k) => (
+                  <div
+                    key={k.label}
+                    className="rounded-2xl border border-[#E5E7EB] bg-white p-4"
+                  >
+                    <p className="text-xs font-bold text-[#6B7280]">{k.label}</p>
+                    <p className="mt-1.5 text-2xl font-extrabold text-[#111827]">
+                      {k.val}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#6B7280]">{k.sub}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-3 rounded-2xl border border-[#E5E7EB] bg-white p-5">
+                <h2 className="text-sm font-extrabold text-[#111827]">
+                  Seller Action Checklist
+                </h2>
+                <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("orders")}
+                    className="flex items-center justify-between rounded-xl border border-[#E5E7EB] p-3.5 text-left hover:bg-[#F9FAFB]"
+                  >
+                    <div>
+                      <p className="font-bold text-[#6B7280]">Orders to Pack</p>
+                      <p className="mt-0.5 text-base font-extrabold text-[#111827]">
+                        {pendingOrdersCount}
+                      </p>
+                    </div>
+                    <Package className="h-5 w-5 text-[#2874F0]" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("products")}
+                    className="flex items-center justify-between rounded-xl border border-[#E5E7EB] p-3.5 text-left hover:bg-[#F9FAFB]"
+                  >
+                    <div>
+                      <p className="font-bold text-[#6B7280]">
+                        Out-of-Stock Items
+                      </p>
+                      <p className="mt-0.5 text-base font-extrabold text-[#111827]">
+                        {outOfStockCount}
+                      </p>
+                    </div>
+                    <AlertTriangle className="h-5 w-5 text-amber-500" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("settings")}
+                    className="flex items-center justify-between rounded-xl border border-[#E5E7EB] p-3.5 text-left hover:bg-[#F9FAFB]"
+                  >
+                    <div>
+                      <p className="font-bold text-[#6B7280]">Store Profile</p>
+                      <p className="mt-0.5 text-base font-extrabold text-[#0C831F]">
+                        {profileCompletionPct}% Complete
+                      </p>
+                    </div>
+                    <Settings className="h-5 w-5 text-[#0C831F]" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "products" && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5E7EB] bg-white p-4">
+                <div>
+                  <h2 className="text-sm font-extrabold text-[#111827]">
+                    Inventory &amp; Bulk Price Manager ({myProducts.length})
+                  </h2>
+                  <p className="text-xs text-[#6B7280]">
+                    Edit stock, MRP, Selling Price, or pause listings inline.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9CA3AF]" />
+                    <input
+                      type="text"
+                      placeholder="Search SKU or title..."
+                      value={inventoryQuery}
+                      onChange={(e) => setInventoryQuery(e.target.value)}
+                      className="h-9 rounded-xl border border-[#E5E7EB] pl-8 pr-3 text-xs font-medium"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingProduct(null);
+                      setActiveTab("add-product");
+                    }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0C831F] px-4 text-xs font-extrabold text-white hover:bg-[#096A19]"
+                  >
+                    <Plus className="h-4 w-4" /> Add Product
+                  </button>
+                </div>
+              </div>
+
+              {filteredInventory.length === 0 ? (
+                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center text-xs text-[#6B7280]">
+                  No products in your catalog yet. Click{" "}
+                  <strong>Add Product</strong> to publish your first item.
+                </div>
+              ) : (
+                <div className="overflow-x-auto rounded-2xl border border-[#E5E7EB] bg-white">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[#E5E7EB] bg-[#F4F6F8] text-[#6B7280]">
+                      <tr>
+                        <th className="p-3">Product</th>
+                        <th className="p-3">MRP (₹)</th>
+                        <th className="p-3">Selling (₹)</th>
+                        <th className="p-3">Net Payout</th>
+                        <th className="p-3">Stock</th>
+                        <th className="p-3">Status</th>
+                        <th className="p-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5E7EB]">
+                      {filteredInventory.map((p) => {
+                        const v = p.variants[0];
+                        const pct = getEffectiveCommissionPct(
+                          seller.id,
+                          p.categorySlug
+                        );
+                        const fee = Math.round(((v?.price ?? 0) * pct) / 100);
+                        const net =
+                          (v?.price ?? 0) - fee - appConfig.shippingFeePerOrder;
+                        return (
+                          <tr key={p.id}>
+                            <td className="p-3">
+                              <div className="flex items-center gap-2.5">
+                                {p.images[0] && (
+                                  <img
+                                    src={p.images[0]}
+                                    alt={p.title}
+                                    className="h-10 w-10 rounded-lg border border-[#E5E7EB] object-contain p-0.5"
+                                  />
+                                )}
+                                <div className="min-w-0">
+                                  <p className="max-w-[180px] truncate font-bold text-[#111827]">
+                                    {p.title}
+                                  </p>
+                                  <p className="text-[11px] text-[#6B7280]">
+                                    {v?.label} • {p.variants.length} var
+                                  </p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="p-3">
+                              <input
+                                type="number"
+                                min={1}
+                                value={v?.mrp ?? 0}
+                                onChange={(e) =>
+                                  handleInlineUpdateProduct(p, {
+                                    mrp: Number(e.target.value) || 0,
+                                  })
+                                }
+                                className="h-8 w-20 rounded-lg border border-[#E5E7EB] px-2 font-semibold"
+                              />
+                            </td>
+                            <td className="p-3">
+                              <input
+                                type="number"
+                                min={1}
+                                value={v?.price ?? 0}
+                                onChange={(e) =>
+                                  handleInlineUpdateProduct(p, {
+                                    price: Number(e.target.value) || 0,
+                                  })
+                                }
+                                className="h-8 w-20 rounded-lg border border-[#0C831F] px-2 font-extrabold text-[#0C831F]"
+                              />
+                            </td>
+                            <td
+                              className={`p-3 font-extrabold ${
+                                net > 0 ? "text-[#0C831F]" : "text-red-600"
+                              }`}
+                            >
+                              {formatPrice(net)}
+                            </td>
+                            <td className="p-3">
+                              <input
+                                type="number"
+                                min={0}
+                                value={v?.stock ?? 0}
+                                onChange={(e) =>
+                                  handleInlineUpdateProduct(p, {
+                                    stock: Number(e.target.value) || 0,
+                                  })
+                                }
+                                className="h-8 w-16 rounded-lg border border-[#E5E7EB] px-2 font-bold"
+                              />
+                            </td>
+                            <td className="p-3">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleInlineUpdateProduct(p, {
+                                    isActive: !p.isActive,
+                                  })
+                                }
+                                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                                  p.isActive
+                                    ? "bg-[#ECFDF5] text-[#0C831F]"
+                                    : "bg-slate-100 text-slate-600"
+                                }`}
+                              >
+                                {p.isActive ? "Active" : "Draft/Paused"}
+                              </button>
+                            </td>
+                            <td className="p-3 text-right">
+                              <div className="inline-flex gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingProduct(p);
+                                    setActiveTab("add-product");
+                                  }}
+                                  className="rounded-lg border border-[#E5E7EB] p-1.5 text-[#2874F0]"
+                                  title="Edit full product & variants"
+                                >
+                                  <Edit3 className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteProduct(p.id)}
+                                  className="rounded-lg border border-[#E5E7EB] p-1.5 text-red-600"
+                                  title="Delete product"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === "add-product" && (
+            <AdvancedProductUploader
+              key={editingProduct?.id ?? "new-product"}
+              seller={seller}
+              initialProduct={editingProduct}
+              onSaved={(msg) => {
+                setEditingProduct(null);
+                setSellerToast(msg);
+                setActiveTab("products");
+              }}
+              onCancel={() => {
+                setEditingProduct(null);
+                setActiveTab("products");
+              }}
+            />
+          )}
+
+          {activeTab === "upload" && (
+            <BulkCatalogUpload
+              seller={seller}
+              onPublished={(count) => {
+                setSellerToast(`Published ${count} product(s) to catalog!`);
+                setActiveTab("products");
+              }}
+            />
+          )}
+
+          {activeTab === "orders" && (
+            <div className="space-y-4">
+              <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+                {(
+                  [
+                    "All",
+                    "Pending",
+                    "Packed",
+                    "Ready to Ship",
+                    "Shipped",
+                    "Delivered",
+                    "Cancelled",
+                    "Returned",
+                  ] as const
+                ).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setOrderFilter(st)}
+                    className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold ${
+                      orderFilter === st
+                        ? "bg-[#2874F0] text-white"
+                        : "border border-[#E5E7EB] bg-white text-[#6B7280]"
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
+
+              <div className="space-y-3">
+                {filteredOrders.length === 0 ? (
+                  <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center text-xs text-[#6B7280]">
+                    No orders in this status.
+                  </div>
+                ) : (
+                  filteredOrders.map((o) => {
+                    const sellerItems = o.items.filter(
+                      (i) => i.sellerId === seller.id
+                    );
+                    return (
+                      <div
+                        key={o.id}
+                        className="space-y-2.5 rounded-2xl border border-[#E5E7EB] bg-white p-4 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F4F6F8] pb-2">
+                          <div>
+                            <span className="font-extrabold text-[#111827]">
+                              {o.id}
+                            </span>
+                            <span className="ml-2 text-[#6B7280]">
+                              {o.customerName} • {o.address.town} (
+                              {o.address.pincode})
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <select
+                              value={o.status}
+                              onChange={(e) =>
+                                updateOrderStatus(
+                                  o.id,
+                                  e.target.value as OrderStatus
+                                )
+                              }
+                              className="rounded-lg border border-[#E5E7EB] px-2.5 py-1 font-bold"
+                            >
+                              {[
+                                "Pending",
+                                "Packed",
+                                "Ready to Ship",
+                                "Shipped",
+                                "Delivered",
+                                "Cancelled",
+                                "Returned",
+                              ].map((st) => (
+                                <option key={st} value={st}>
+                                  {st}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedOrderId(o.id)}
+                              className="rounded-lg bg-[#111827] px-2.5 py-1 font-bold text-white"
+                            >
+                              Details &amp; Slip
+                            </button>
+                          </div>
+                        </div>
+
+                        {sellerItems.map((i) => (
+                          <div
+                            key={`${i.productId}-${i.variantId}`}
+                            className="flex justify-between"
+                          >
+                            <span>
+                              {i.title} ({i.variantLabel}) × {i.quantity}
+                            </span>
+                            <span className="font-bold">
+                              {formatPrice(i.price * i.quantity)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "payouts" && (
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4">
+                  <p className="font-bold text-[#6B7280]">Seller Rating</p>
+                  <p className="mt-1 text-2xl font-extrabold text-[#111827]">
+                    {seller.rating.toFixed(1)} ★
+                  </p>
+                  <p className="text-[11px] text-[#6B7280]">
+                    Customer satisfaction
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4">
+                  <p className="font-bold text-[#6B7280]">Fulfillment Rate</p>
+                  <p className="mt-1 text-2xl font-extrabold text-[#0C831F]">
+                    {seller.fulfillmentRate}%
+                  </p>
+                  <p className="text-[11px] text-[#6B7280]">On-time dispatch</p>
+                </div>
+                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4">
+                  <p className="font-bold text-[#6B7280]">
+                    Total Commission Deducted
+                  </p>
+                  <p className="mt-1 text-2xl font-extrabold text-[#2874F0]">
+                    {formatPrice(commissionDeducted)}
+                  </p>
+                  <p className="text-[11px] text-[#6B7280]">
+                    Flat {appConfig.defaultCommissionPercent}% platform rate
+                  </p>
+                </div>
+              </div>
+
+              {seller.warnings.length > 0 && (
+                <div className="space-y-1.5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs">
+                  <p className="flex items-center gap-1.5 font-extrabold text-amber-900">
+                    <AlertTriangle className="h-4 w-4" /> Admin Warnings &amp;
+                    Reports
+                  </p>
+                  {seller.warnings.map((w, i) => (
+                    <p key={i} className="text-amber-800">
+                      • {w}
+                    </p>
+                  ))}
+                </div>
+              )}
+
+              <div className="overflow-x-auto rounded-2xl border border-[#E5E7EB] bg-white">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-[#E5E7EB] bg-[#F4F6F8] text-[#6B7280]">
+                    <tr>
+                      <th className="p-3">Order ID</th>
+                      <th className="p-3">Gross</th>
+                      <th className="p-3">Commission</th>
+                      <th className="p-3">Shipping</th>
+                      <th className="p-3">Your Net Payout</th>
+                      <th className="p-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E5E7EB]">
+                    {myPayouts.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="p-6 text-center text-[#6B7280]"
+                        >
+                          No settlements recorded yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      myPayouts.map((p) => (
+                        <tr key={p.id}>
+                          <td className="p-3 font-extrabold text-[#111827]">
+                            {p.orderId}
+                          </td>
+                          <td className="p-3">{formatPrice(p.grossAmount)}</td>
+                          <td className="p-3 text-[#2874F0]">
+                            −{formatPrice(p.platformCommission)} (
+                            {p.commissionPct}%)
+                          </td>
+                          <td className="p-3 text-[#6B7280]">
+                            −{formatPrice(p.deliveryFee)}
+                          </td>
+                          <td className="p-3 font-extrabold text-[#0C831F]">
+                            {formatPrice(p.netSellerPayout)}
+                          </td>
+                          <td className="p-3">
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 font-bold ${
+                                p.status === "Settled"
+                                  ? "bg-[#ECFDF5] text-[#0C831F]"
+                                  : "bg-amber-50 text-amber-700"
+                              }`}
+                            >
+                              {p.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "settings" && <SellerSettingsTab seller={seller} />}
+        </div>
+      </div>
+
+      {/* Slide-Over Order Fulfillment & Printable Slip Drawer */}
+      {selectedOrder && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/45"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Order Details"
+        >
+          <div className="flex h-full w-full max-w-md flex-col justify-between overflow-y-auto bg-white p-5 shadow-2xl">
+            <div className="space-y-4 text-xs">
+              <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-3">
+                <div>
+                  <p className="text-[11px] font-bold text-[#6B7280]">
+                    PACKING SLIP
+                  </p>
+                  <h3 className="text-base font-extrabold text-[#111827]">
+                    {selectedOrder.id}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedOrderId(null)}
+                  className="rounded-lg p-1 text-[#6B7280] hover:bg-[#F4F6F8]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="space-y-1 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3.5">
+                <p className="font-extrabold text-[#111827]">
+                  Deliver To: {selectedOrder.customerName}
+                </p>
+                <p className="text-[#4B5563]">
+                  {selectedOrder.address.houseFlat},{" "}
+                  {selectedOrder.address.streetArea},{" "}
+                  {selectedOrder.address.town}, {selectedOrder.address.district}{" "}
+                  — {selectedOrder.address.pincode}
+                </p>
+                <p className="font-bold text-[#111827]">
+                  Phone: {selectedOrder.customerPhone}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <p className="font-extrabold text-[#111827]">
+                  Your Items in Order
+                </p>
+                {selectedOrder.items
+                  .filter((i) => i.sellerId === seller.id)
+                  .map((i) => (
+                    <div
+                      key={`${i.productId}-${i.variantId}`}
+                      className="flex justify-between rounded-xl border border-[#E5E7EB] p-2.5"
+                    >
+                      <span>
+                        {i.title} ({i.variantLabel}) × {i.quantity}
+                      </span>
+                      <span className="font-extrabold">
+                        {formatPrice(i.price * i.quantity)}
+                      </span>
+                    </div>
+                  ))}
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block font-extrabold text-[#111827]">
+                  Update Fulfillment Status
+                </label>
+                <select
+                  value={selectedOrder.status}
+                  onChange={(e) =>
+                    updateOrderStatus(
+                      selectedOrder.id,
+                      e.target.value as OrderStatus
+                    )
+                  }
+                  className="h-10 w-full rounded-xl border border-[#E5E7EB] px-3 font-bold"
+                >
+                  {[
+                    "Pending",
+                    "Packed",
+                    "Ready to Ship",
+                    "Shipped",
+                    "Delivered",
+                    "Cancelled",
+                    "Returned",
+                  ].map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="no-print flex gap-2 border-t border-[#E5E7EB] pt-4">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#2874F0] text-xs font-extrabold text-white"
+              >
+                <Printer className="h-4 w-4" /> Print Packing Slip
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedOrderId(null)}
+                className="h-10 rounded-xl border border-[#E5E7EB] px-4 text-xs font-bold text-[#6B7280]"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

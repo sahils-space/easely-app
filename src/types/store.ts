@@ -67,6 +67,16 @@ export interface Seller {
   rating: number;
   fulfillmentRate: number;
   joinedAt: string;
+  // Pro Store Customization & Operational Controls
+  logoUrl?: string;
+  bannerUrl?: string;
+  bio?: string;
+  pickupAddress?: string;
+  isPaused?: boolean;
+  dispatchTime?: "Same Day" | "24 Hrs" | "48 Hrs";
+  upiId?: string;
+  bankAccount?: string;
+  ifscCode?: string;
 }
 
 export interface CommissionConfig {
@@ -131,6 +141,7 @@ export interface Product {
   tags: string[]; // e.g., "trending", "best-seller", "flash-deal", "under-199", "top-rated"
   quickDelivery: boolean;
   isActive: boolean;
+  returnPolicy?: "3-Day Replacement" | "7-Day Return" | "Non-Returnable";
   createdAt: string;
 }
 

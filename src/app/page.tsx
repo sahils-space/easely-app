@@ -43,10 +43,10 @@ export default function HomePage() {
             <ShoppingBag className="h-6 w-6" />
           </div>
           <h2 className="text-lg font-extrabold text-[#111827]">
-            No products found here right now
+            Stores are stocking up — new products launching soon!
           </h2>
           <p className="mx-auto max-w-md text-xs text-[#6B7280]">
-            Browse all categories to explore fresh essentials and daily deals.
+            Fresh essentials, electronics, fashion, and local deals are arriving shortly.
           </p>
           <div className="flex flex-wrap justify-center gap-2.5 pt-1">
             <Link

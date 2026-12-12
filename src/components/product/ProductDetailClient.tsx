@@ -453,10 +453,23 @@ export function ProductDetailClient({ slug }: { slug: string }) {
             {/* Seller Badge & Report Product / Seller */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E7EB] pt-4 text-xs">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 font-bold text-[#111827]">
-                  <Store className="h-4 w-4 text-[#6B7280]" />
+                <span className="inline-flex items-center gap-1.5 font-bold text-[#111827]">
+                  {seller?.logoUrl ? (
+                    <img
+                      src={seller.logoUrl}
+                      alt={seller.storeName}
+                      className="h-5 w-5 rounded-full border border-[#E5E7EB] object-cover"
+                    />
+                  ) : (
+                    <Store className="h-4 w-4 text-[#6B7280]" />
+                  )}
                   Sold by {seller ? seller.storeName : appConfig.appName}
                 </span>
+                {product.returnPolicy && (
+                  <span className="rounded bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-bold text-[#0C831F]">
+                    {product.returnPolicy}
+                  </span>
+                )}
                 {seller?.isOfficialVerified && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-extrabold text-[#2874F0]">
                     <BadgeCheck className="h-3.5 w-3.5" /> Official Verified

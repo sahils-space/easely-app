@@ -122,7 +122,14 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
             {product.title}
           </Link>
 
-          <div className="mt-1 flex items-center gap-1 text-[10px] font-medium text-[#6B7280]">
+          <div className="mt-1 flex items-center gap-1.5 text-[10px] font-medium text-[#6B7280]">
+            {seller?.logoUrl && (
+              <img
+                src={seller.logoUrl}
+                alt={seller.storeName}
+                className="h-3.5 w-3.5 shrink-0 rounded-full border border-[#E5E7EB] object-cover"
+              />
+            )}
             <span className="truncate">
               {seller ? seller.storeName : appConfig.appName}
             </span>
