@@ -130,6 +130,11 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
     );
   }, [myProducts, inventoryQuery]);
 
+  const activeCommissionPct =
+    seller.customCommissionPct !== undefined && seller.customCommissionPct !== null
+      ? seller.customCommissionPct
+      : appConfig.defaultCommissionPercent;
+
   const selectedOrder = useMemo(
     () => myOrders.find((o) => o.id === selectedOrderId) ?? null,
     [myOrders, selectedOrderId]
@@ -254,7 +259,7 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
                   {
                     label: "Net Earnings",
                     val: formatPrice(netEarnings),
-                    sub: `After ${appConfig.defaultCommissionPercent}% + ${formatPrice(appConfig.shippingFeePerOrder)}`,
+                    sub: `After ${activeCommissionPct}% + ${formatPrice(appConfig.shippingFeePerOrder)}`,
                   },
                   {
                     label: "Active Listings",
@@ -679,7 +684,10 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
                     {formatPrice(commissionDeducted)}
                   </p>
                   <p className="text-[11px] text-[#6B7280]">
-                    Flat {appConfig.defaultCommissionPercent}% platform rate
+                    {seller.customCommissionPct !== undefined &&
+                    seller.customCommissionPct !== null
+                      ? `Custom ${activeCommissionPct}% platform rate`
+                      : `Flat ${activeCommissionPct}% platform rate`}
                   </p>
                 </div>
               </div>

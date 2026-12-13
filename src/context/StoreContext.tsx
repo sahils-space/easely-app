@@ -337,7 +337,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const getEffectiveCommissionPct = useCallback(
     (sellerId: string, categorySlug: CategorySlug) => {
       const seller = snapshot.sellers.find((s) => s.id === sellerId);
-      if (seller?.customCommissionPct !== undefined) {
+      if (
+        seller?.customCommissionPct !== undefined &&
+        seller?.customCommissionPct !== null &&
+        Number.isFinite(seller.customCommissionPct)
+      ) {
         return seller.customCommissionPct;
       }
       return (

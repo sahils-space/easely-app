@@ -35,13 +35,50 @@ export function SellersTab() {
     toggleSellerVerified,
     blockSeller,
     unblockSeller,
+    updateSellerCommission,
   } = useStore();
 
   const [filter, setFilter] = useState<SellerFilter>("All");
   const [search, setSearch] = useState("");
-  const [drawerSeller, setDrawerSeller] = useState<Seller | null>(null);
+  const [drawerSellerId, setDrawerSellerId] = useState<string | null>(null);
   const [blockTarget, setBlockTarget] = useState<Seller | null>(null);
   const [blockReason, setBlockReason] = useState("");
+  const [commissionDrafts, setCommissionDrafts] = useState<Record<string, string>>({});
+  const [savedCommId, setSavedCommId] = useState<string | null>(null);
+
+  const drawerSeller = useMemo(
+    () => sellers.find((s) => s.id === drawerSellerId) ?? null,
+    [sellers, drawerSellerId]
+  );
+
+  const handleSaveCommission = (sellerId: string, fallbackPct?: number) => {
+    const raw =
+      commissionDrafts[sellerId] ??
+      (fallbackPct !== undefined ? String(fallbackPct) : "");
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      updateSellerCommission(sellerId, undefined);
+    } else {
+      const parsed = Number(trimmed);
+      if (Number.isNaN(parsed)) return;
+      const clamped = Math.min(50, Math.max(0, Math.round(parsed * 100) / 100));
+      updateSellerCommission(sellerId, clamped);
+      setCommissionDrafts((prev) => ({ ...prev, [sellerId]: String(clamped) }));
+    }
+    setSavedCommId(sellerId);
+    setTimeout(() => setSavedCommId(null), 2000);
+  };
+
+  const handleResetCommission = (sellerId: string) => {
+    updateSellerCommission(sellerId, undefined);
+    setCommissionDrafts((prev) => {
+      const next = { ...prev };
+      delete next[sellerId];
+      return next;
+    });
+    setSavedCommId(sellerId);
+    setTimeout(() => setSavedCommId(null), 2000);
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -148,6 +185,7 @@ export function SellersTab() {
               <th className="p-3">Location & Category</th>
               <th className="p-3">Fee Status & Ref</th>
               <th className="p-3">Status & Badge</th>
+              <th className="p-3">Commission (%)</th>
               <th className="p-3">Sales / SKUs</th>
               <th className="p-3 text-right">1-Click Admin Actions</th>
             </tr>
@@ -226,6 +264,76 @@ export function SellersTab() {
                     )}
                   </td>
                   <td className="p-3">
+                    {(() => {
+                      const hasCustom =
+                        s.customCommissionPct !== undefined &&
+                        s.customCommissionPct !== null;
+                      const activePct = hasCustom
+                        ? s.customCommissionPct!
+                        : appConfig.defaultCommissionPercent;
+                      const draft =
+                        commissionDrafts[s.id] ??
+                        (hasCustom ? String(s.customCommissionPct) : "");
+                      return (
+                        <div className="space-y-1.5 min-w-[155px]">
+                          <div className="flex items-center gap-1">
+                            <span
+                              className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                                hasCustom
+                                  ? "bg-[#EFF6FF] text-[#2874F0]"
+                                  : "bg-[#F3F4F6] text-[#4B5563]"
+                              }`}
+                            >
+                              {activePct}% ({hasCustom ? "Custom" : "Default"})
+                            </span>
+                            {savedCommId === s.id && (
+                              <span className="text-[10px] font-bold text-[#0C831F]">
+                                Saved ✓
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              min={0}
+                              max={50}
+                              step="0.5"
+                              aria-label={`Commission percentage for ${s.storeName}`}
+                              placeholder={String(appConfig.defaultCommissionPercent)}
+                              value={draft}
+                              onChange={(e) =>
+                                setCommissionDrafts((prev) => ({
+                                  ...prev,
+                                  [s.id]: e.target.value,
+                                }))
+                              }
+                              className="h-7 w-14 rounded-lg border border-[#E5E7EB] px-1.5 text-[11px] font-bold text-[#111827] focus:border-[#2874F0] focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleSaveCommission(s.id, s.customCommissionPct)
+                              }
+                              className="h-7 rounded-lg bg-[#111827] px-2 text-[10px] font-bold text-white hover:bg-[#1F2937]"
+                            >
+                              Save
+                            </button>
+                            {hasCustom && (
+                              <button
+                                type="button"
+                                onClick={() => handleResetCommission(s.id)}
+                                className="h-7 rounded-lg border border-[#E5E7EB] px-1.5 text-[10px] font-bold text-[#6B7280] hover:bg-[#F4F6F8]"
+                                title={`Reset to ${appConfig.defaultCommissionPercent}%`}
+                              >
+                                Reset to {appConfig.defaultCommissionPercent}%
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </td>
+                  <td className="p-3">
                     <p className="font-bold text-[#111827]">
                       {formatPrice(stats.grossSales)}
                     </p>
@@ -299,7 +407,7 @@ export function SellersTab() {
 
                       <button
                         type="button"
-                        onClick={() => setDrawerSeller(s)}
+                        onClick={() => setDrawerSellerId(s.id)}
                         className="inline-flex items-center gap-1 rounded-lg border border-[#E5E7EB] px-2.5 py-1 text-[11px] font-bold text-[#111827] hover:bg-[#F4F6F8]"
                       >
                         <Eye className="h-3 w-3" /> Details
@@ -382,7 +490,7 @@ export function SellersTab() {
               </div>
               <button
                 type="button"
-                onClick={() => setDrawerSeller(null)}
+                onClick={() => setDrawerSellerId(null)}
                 className="rounded-lg p-1 text-[#6B7280] hover:bg-[#F4F6F8]"
               >
                 <X className="h-5 w-5" />
@@ -446,11 +554,65 @@ export function SellersTab() {
                 {drawerSeller.orderNotificationEmail || drawerSeller.email}
               </p>
               <p>
-                Commission Override:{" "}
-                {drawerSeller.customCommissionPct !== undefined
-                  ? `${drawerSeller.customCommissionPct}%`
-                  : "Using Category / Global Default"}
+                Commission Rate:{" "}
+                <span className="font-extrabold text-[#111827]">
+                  {drawerSeller.customCommissionPct !== undefined &&
+                  drawerSeller.customCommissionPct !== null
+                    ? `${drawerSeller.customCommissionPct}% (Custom)`
+                    : `${appConfig.defaultCommissionPercent}% (Default)`}
+                </span>
               </p>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E5E7EB]">
+                <label className="font-bold text-[#111827]">
+                  Commission (%):
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={50}
+                  step="0.5"
+                  placeholder={String(appConfig.defaultCommissionPercent)}
+                  value={
+                    commissionDrafts[drawerSeller.id] ??
+                    (drawerSeller.customCommissionPct !== undefined &&
+                    drawerSeller.customCommissionPct !== null
+                      ? String(drawerSeller.customCommissionPct)
+                      : "")
+                  }
+                  onChange={(e) =>
+                    setCommissionDrafts((prev) => ({
+                      ...prev,
+                      [drawerSeller.id]: e.target.value,
+                    }))
+                  }
+                  className="h-8 w-20 rounded-lg border border-[#E5E7EB] px-2 text-xs font-bold text-[#111827] focus:border-[#2874F0] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleSaveCommission(
+                      drawerSeller.id,
+                      drawerSeller.customCommissionPct
+                    )
+                  }
+                  className="h-8 rounded-lg bg-[#111827] px-3 text-xs font-bold text-white hover:bg-[#1F2937]"
+                >
+                  Save
+                </button>
+                {drawerSeller.customCommissionPct !== undefined &&
+                  drawerSeller.customCommissionPct !== null && (
+                    <button
+                      type="button"
+                      onClick={() => handleResetCommission(drawerSeller.id)}
+                      className="h-8 rounded-lg border border-[#E5E7EB] px-2.5 text-xs font-bold text-[#6B7280] hover:bg-[#F4F6F8]"
+                    >
+                      Reset to {appConfig.defaultCommissionPercent}%
+                    </button>
+                  )}
+                {savedCommId === drawerSeller.id && (
+                  <span className="font-bold text-[#0C831F]">Saved ✓</span>
+                )}
+              </div>
             </div>
 
             <div className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3 space-y-1">
