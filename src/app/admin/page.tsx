@@ -12,6 +12,7 @@ import {
   Package,
   Percent,
   RefreshCw,
+  Sliders,
   Store,
   Tag,
   Wallet,
@@ -27,6 +28,7 @@ import { OrdersTab } from "@/components/admin/OrdersTab";
 import { CatalogTab } from "@/components/admin/CatalogTab";
 import { ZonesTab } from "@/components/admin/ZonesTab";
 import { CouponsBannersTab } from "@/components/admin/CouponsBannersTab";
+import { CustomizationSettingsTab } from "@/components/admin/CustomizationSettingsTab";
 
 type AdminTab =
   | "overview"
@@ -37,7 +39,8 @@ type AdminTab =
   | "orders"
   | "catalog"
   | "zones"
-  | "marketing";
+  | "marketing"
+  | "customization";
 
 export default function AdminPage() {
   const { resetDemoData, sellers, reports } = useStore();
@@ -201,6 +204,7 @@ export default function AdminPage() {
     { id: "catalog", label: "Catalog", icon: Box },
     { id: "zones", label: "Zones", icon: MapPin },
     { id: "marketing", label: "Coupons & Banners", icon: Tag },
+    { id: "customization", label: "Customization & Settings", icon: Sliders },
   ];
 
   return (
@@ -288,6 +292,7 @@ export default function AdminPage() {
       {activeTab === "catalog" && <CatalogTab />}
       {activeTab === "zones" && <ZonesTab />}
       {activeTab === "marketing" && <CouponsBannersTab />}
+      {activeTab === "customization" && <CustomizationSettingsTab />}
     </div>
   );
 }

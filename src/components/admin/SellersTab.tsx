@@ -36,6 +36,7 @@ export function SellersTab() {
     blockSeller,
     unblockSeller,
     updateSellerCommission,
+    updateSellerAdminOverrides,
   } = useStore();
 
   const [filter, setFilter] = useState<SellerFilter>("All");
@@ -45,6 +46,9 @@ export function SellersTab() {
   const [blockReason, setBlockReason] = useState("");
   const [commissionDrafts, setCommissionDrafts] = useState<Record<string, string>>({});
   const [savedCommId, setSavedCommId] = useState<string | null>(null);
+  const [shippingOverrideDraft, setShippingOverrideDraft] = useState<string>("");
+  const [adminNotesDraft, setAdminNotesDraft] = useState<string>("");
+  const [overrideSaved, setOverrideSaved] = useState(false);
 
   const drawerSeller = useMemo(
     () => sellers.find((s) => s.id === drawerSellerId) ?? null,
@@ -407,7 +411,16 @@ export function SellersTab() {
 
                       <button
                         type="button"
-                        onClick={() => setDrawerSellerId(s.id)}
+                        onClick={() => {
+                          setDrawerSellerId(s.id);
+                          setShippingOverrideDraft(
+                            s.customShippingFee !== undefined &&
+                              s.customShippingFee !== null
+                              ? String(s.customShippingFee)
+                              : ""
+                          );
+                          setAdminNotesDraft(s.adminNotes ?? "");
+                        }}
                         className="inline-flex items-center gap-1 rounded-lg border border-[#E5E7EB] px-2.5 py-1 text-[11px] font-bold text-[#111827] hover:bg-[#F4F6F8]"
                       >
                         <Eye className="h-3 w-3" /> Details
@@ -613,6 +626,74 @@ export function SellersTab() {
                   <span className="font-bold text-[#0C831F]">Saved ✓</span>
                 )}
               </div>
+            </div>
+
+            <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-3 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <p className="font-bold text-[#111827]">
+                  Admin Shipping, Pinning &amp; Notes
+                </p>
+                {overrideSaved && (
+                  <span className="font-bold text-[#0C831F]">Saved ✓</span>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="font-semibold text-[#374151]">
+                  Shipping Override (₹):
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  placeholder={`Default (${appConfig.shippingFeePerOrder})`}
+                  value={shippingOverrideDraft}
+                  onChange={(e) => setShippingOverrideDraft(e.target.value)}
+                  className="h-8 w-28 rounded-lg border border-[#E5E7EB] bg-white px-2 text-xs font-bold"
+                />
+              </div>
+              <label className="flex cursor-pointer items-center gap-2 font-semibold text-[#111827]">
+                <input
+                  type="checkbox"
+                  checked={Boolean(drawerSeller.pinnedToHomepage)}
+                  onChange={(e) => {
+                    updateSellerAdminOverrides(drawerSeller.id, {
+                      pinnedToHomepage: e.target.checked,
+                    });
+                    setOverrideSaved(true);
+                    setTimeout(() => setOverrideSaved(false), 2000);
+                  }}
+                  className="h-4 w-4 accent-[#0C831F]"
+                />
+                Pin to Homepage Official Stores
+              </label>
+              <div>
+                <label className="mb-1 block font-semibold text-[#374151]">
+                  Internal Admin Notes (Hidden from seller &amp; customers):
+                </label>
+                <textarea
+                  rows={2}
+                  value={adminNotesDraft}
+                  onChange={(e) => setAdminNotesDraft(e.target.value)}
+                  placeholder="Internal verification or logistics notes..."
+                  className="w-full rounded-lg border border-[#E5E7EB] bg-white p-2 text-xs"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const trimmed = shippingOverrideDraft.trim();
+                  const fee =
+                    trimmed === "" ? null : Math.max(0, Number(trimmed) || 0);
+                  updateSellerAdminOverrides(drawerSeller.id, {
+                    customShippingFee: fee,
+                    adminNotes: adminNotesDraft.trim(),
+                  });
+                  setOverrideSaved(true);
+                  setTimeout(() => setOverrideSaved(false), 2000);
+                }}
+                className="h-8 rounded-lg bg-[#111827] px-3 text-xs font-bold text-white hover:bg-[#1F2937]"
+              >
+                Save Overrides
+              </button>
             </div>
 
             <div className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3 space-y-1">

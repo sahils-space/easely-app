@@ -12,10 +12,14 @@ import { FlashSaleStrip } from "@/components/home/FlashSaleStrip";
 import { ProductRail } from "@/components/home/ProductRail";
 
 export default function HomePage() {
-  const { visibleProducts, sellers, selectedZone, isHydrated } = useStore();
+  const { visibleProducts, sellers, selectedZone, isHydrated, platformSettings } =
+    useStore();
   const active = visibleProducts;
   const officialStores = sellers.filter(
-    (s) => s.status === "active" && !s.isPaused && s.isOfficialVerified
+    (s) =>
+      s.status === "active" &&
+      !s.isPaused &&
+      (s.isOfficialVerified || s.pinnedToHomepage)
   );
 
   const trending = active.filter((p) => p.tags.includes("trending"));
@@ -41,7 +45,7 @@ export default function HomePage() {
       <HeroCarousel />
       <CategoryStrip />
 
-      {officialStores.length > 0 && (
+      {platformSettings.showOfficialStores && officialStores.length > 0 && (
         <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div>
@@ -118,7 +122,7 @@ export default function HomePage() {
         </section>
       ) : (
         <>
-          <FlashSaleStrip />
+          {platformSettings.showFlashDeals && <FlashSaleStrip />}
 
       <ProductRail
         title={`Trending Near ${selectedZone.town}`}

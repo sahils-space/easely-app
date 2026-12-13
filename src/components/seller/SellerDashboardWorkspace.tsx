@@ -193,7 +193,7 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
                   label: "Payouts & Performance",
                   icon: Wallet,
                 },
-                { id: "settings", label: "Store Settings", icon: Settings },
+                { id: "settings", label: "Customize My Shop", icon: Settings },
               ] as const
             ).map((t) => {
               const Icon = t.icon;
@@ -862,6 +862,21 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
                   ))}
                 </select>
               </div>
+
+              {(seller.gstin || seller.invoiceThankYouNote) && (
+                <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-3 text-[11px] space-y-1">
+                  {seller.gstin && (
+                    <p className="font-bold text-[#374151]">
+                      GSTIN: {seller.gstin}
+                    </p>
+                  )}
+                  {seller.invoiceThankYouNote && (
+                    <p className="italic text-[#111827]">
+                      &ldquo;{seller.invoiceThankYouNote}&rdquo;
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="no-print flex gap-2 border-t border-[#E5E7EB] pt-4">

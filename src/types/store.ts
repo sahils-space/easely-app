@@ -84,6 +84,19 @@ export interface Seller {
     ifscCode?: string;
     updatedAt?: string;
   };
+  // Admin Overrides & Seller Shop Customization
+  customShippingFee?: number | null;
+  pinnedToHomepage?: boolean;
+  adminNotes?: string;
+  shopAccentColor?: string;
+  pinnedProductIds?: string[];
+  shopAnnouncement?: string;
+  shopAnnouncementEnabled?: boolean;
+  dispatchCutoffTime?: string;
+  pauseMessage?: string;
+  defaultReturnPolicy?: "3-Day Replacement" | "7-Day Return" | "Non-Returnable";
+  gstin?: string;
+  invoiceThankYouNote?: string;
 }
 
 export interface CommissionConfig {
@@ -190,6 +203,10 @@ export interface Coupon {
   minOrder: number;
   maxDiscount?: number;
   isActive: boolean;
+  sellerId?: string;
+  categorySlug?: CategorySlug;
+  maxUses?: number;
+  usedCount?: number;
 }
 
 export interface HeroBanner {
@@ -288,6 +305,22 @@ export interface CustomerAccountVault {
   cart: CartItem[];
 }
 
+export interface PlatformSettings {
+  appName: string;
+  tagline: string;
+  supportPhone: string;
+  supportWhatsApp: string;
+  primaryColor: string;
+  announcementText: string;
+  announcementEnabled: boolean;
+  sellerRegistrationFee: number;
+  defaultCommissionPercent: number;
+  shippingFeePerOrder: number;
+  minOrderAmount: number;
+  showFlashDeals: boolean;
+  showOfficialStores: boolean;
+}
+
 export interface StoreSnapshot {
   products: Product[];
   categories: Category[];
@@ -301,4 +334,5 @@ export interface StoreSnapshot {
   reports: ProductReport[];
   customer: CustomerProfile;
   selectedZoneId: string;
+  platformSettings?: PlatformSettings;
 }

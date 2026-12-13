@@ -142,7 +142,9 @@ export default function SellerBrandShopPage() {
           </div>
           <h1 className="text-xl font-extrabold text-[#111827]">Store Unavailable</h1>
           <p className="text-sm text-[#6B7280]">
-            This seller store is currently paused or unavailable. Browse other verified stores and categories on Easely.
+            {seller?.isPaused && seller.pauseMessage
+              ? seller.pauseMessage
+              : "This seller store is currently paused or unavailable. Browse other verified stores and categories on Easely."}
           </p>
           <div className="pt-2">
             <Link
@@ -159,11 +161,30 @@ export default function SellerBrandShopPage() {
 
   const sectionWindows = windows.filter((w) => w.id !== "all");
   const showOverviewRails = activeWindow.id === "all" && searchQuery.trim() === "";
+  const accentColor = seller.shopAccentColor || "#0C831F";
+  const pinnedProducts =
+    seller.pinnedProductIds && seller.pinnedProductIds.length > 0
+      ? storeProducts.filter((p) => seller.pinnedProductIds!.includes(p.id))
+      : [];
 
   return (
     <div className="min-h-screen bg-[#F4F6F8] pb-14">
+      {seller.shopAnnouncementEnabled && seller.shopAnnouncement && (
+        <div
+          className="px-3 py-2 text-center text-xs font-extrabold text-white"
+          style={{ backgroundColor: accentColor }}
+        >
+          {seller.shopAnnouncement}
+        </div>
+      )}
+
       {/* Storefront Hero Banner */}
-      <section className="relative overflow-hidden border-b border-[#E5E7EB] bg-gradient-to-br from-[#0F172A] via-[#1E3A8A] to-[#0C831F] text-white">
+      <section
+        className="relative overflow-hidden border-b border-[#E5E7EB] text-white"
+        style={{
+          background: `linear-gradient(135deg, #0F172A 0%, ${accentColor} 100%)`,
+        }}
+      >
         {seller.bannerUrl && (
           <img
             src={seller.bannerUrl}
@@ -336,6 +357,30 @@ export default function SellerBrandShopPage() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6">
+        {pinnedProducts.length > 0 && activeWindow.id === "all" && searchQuery.trim() === "" && (
+          <section className="mb-8 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5">
+            <div className="mb-4 flex items-center justify-between border-b border-[#F3F4F6] pb-3">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-amber-500" />
+                <h2 className="text-base font-extrabold text-[#111827] sm:text-lg">
+                  Featured by {seller.storeName}
+                </h2>
+              </div>
+              <span
+                className="rounded-full px-2.5 py-0.5 text-[11px] font-extrabold text-white"
+                style={{ backgroundColor: accentColor }}
+              >
+                Pinned Picks
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              {pinnedProducts.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
+          </section>
+        )}
+
         {showOverviewRails ? (
           <div className="space-y-8">
             {sectionWindows.map((win) => {

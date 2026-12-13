@@ -3,12 +3,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { appConfig } from "@/config/appConfig";
 import {
+  DEFAULT_PLATFORM_SETTINGS,
   getDefaultSnapshot,
   loadAppliedCoupon,
   loadCart,
+  loadPlatformSettings,
   loadStoreSnapshot,
   saveAppliedCoupon,
   saveCart,
+  savePlatformSettings,
   saveStoreSnapshot,
 } from "@/services/storeService";
 import { ordersService } from "@/services/ordersService";
@@ -26,6 +29,7 @@ import {
   OrderStatus,
   PaymentMethod,
   PayoutLedgerEntry,
+  PlatformSettings,
   Product,
   ProductReport,
   ReportReason,
@@ -58,6 +62,7 @@ interface StoreContextValue {
   userOrders: Order[];
   sellers: Seller[];
   commissionConfig: CommissionConfig;
+  platformSettings: PlatformSettings;
   payoutLedger: PayoutLedgerEntry[];
   reports: ProductReport[];
   customer: CustomerProfile;
@@ -146,6 +151,16 @@ interface StoreContextValue {
   upsertZone: (zone: DeliveryZone) => void;
   upsertCoupon: (coupon: Coupon) => void;
   upsertBanner: (banner: HeroBanner) => void;
+  setBannersOrder: (banners: HeroBanner[]) => void;
+  updatePlatformSettings: (patch: Partial<PlatformSettings>) => void;
+  updateSellerAdminOverrides: (
+    sellerId: string,
+    overrides: {
+      customShippingFee?: number | null;
+      pinnedToHomepage?: boolean;
+      adminNotes?: string;
+    }
+  ) => void;
   resetDemoData: () => void;
 }
 
@@ -208,7 +223,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const hydrateTimer = setTimeout(() => {
       const local = loadStoreSnapshot();
-      setSnapshot(local);
+      const storedPlatform = loadPlatformSettings();
+      setSnapshot({ ...local, platformSettings: storedPlatform });
       setCart(loadCart());
       setAppliedCouponCode(loadAppliedCoupon());
       setIsHydrated(true);
@@ -245,6 +261,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                       orderNotificationEmail:
                         p.orderNotificationEmail ?? s.orderNotificationEmail,
                       payoutDetails: p.payoutDetails ?? s.payoutDetails,
+                      customShippingFee: p.customShippingFee ?? s.customShippingFee,
+                      pinnedToHomepage: p.pinnedToHomepage ?? s.pinnedToHomepage,
+                      adminNotes: p.adminNotes ?? s.adminNotes,
+                      shopAccentColor: p.shopAccentColor ?? s.shopAccentColor,
+                      pinnedProductIds: p.pinnedProductIds ?? s.pinnedProductIds,
+                      shopAnnouncement: p.shopAnnouncement ?? s.shopAnnouncement,
+                      shopAnnouncementEnabled:
+                        p.shopAnnouncementEnabled ?? s.shopAnnouncementEnabled,
+                      dispatchCutoffTime:
+                        p.dispatchCutoffTime ?? s.dispatchCutoffTime,
+                      pauseMessage: p.pauseMessage ?? s.pauseMessage,
+                      defaultReturnPolicy:
+                        p.defaultReturnPolicy ?? s.defaultReturnPolicy,
+                      gstin: p.gstin ?? s.gstin,
+                      invoiceThankYouNote:
+                        p.invoiceThankYouNote ?? s.invoiceThankYouNote,
                     };
                   }),
                   orders: res.data.orders ?? prev.orders,
@@ -334,6 +366,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, [snapshot.products, snapshot.sellers]);
 
+  const platformSettings = snapshot.platformSettings ?? DEFAULT_PLATFORM_SETTINGS;
+
   const getEffectiveCommissionPct = useCallback(
     (sellerId: string, categorySlug: CategorySlug) => {
       const seller = snapshot.sellers.find((s) => s.id === sellerId);
@@ -346,10 +380,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       return (
         snapshot.commissionConfig.categoryRates[categorySlug] ??
+        platformSettings.defaultCommissionPercent ??
         snapshot.commissionConfig.globalDefaultPct
       );
     },
-    [snapshot.sellers, snapshot.commissionConfig]
+    [snapshot.sellers, snapshot.commissionConfig, platformSettings.defaultCommissionPercent]
   );
 
   const selectedZone = useMemo(() => {
@@ -385,16 +420,37 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const productDiscount = Math.max(0, mrpTotal - subtotal);
 
     let couponDiscount = 0;
-    if (appliedCoupon && subtotal >= appliedCoupon.minOrder) {
-      if (appliedCoupon.discountType === "flat") {
-        couponDiscount = appliedCoupon.discountValue;
-      } else {
-        const raw = Math.round((subtotal * appliedCoupon.discountValue) / 100);
-        couponDiscount = appliedCoupon.maxDiscount
-          ? Math.min(raw, appliedCoupon.maxDiscount)
-          : raw;
+    if (appliedCoupon) {
+      let eligibleSubtotal = subtotal;
+      if (appliedCoupon.sellerId) {
+        eligibleSubtotal = cart.reduce((sum, item) => {
+          const p = visibleProducts.find((x) => x.id === item.productId);
+          const v = p?.variants.find((vx) => vx.id === item.variantId);
+          if (!p || !v || p.sellerId !== appliedCoupon.sellerId) return sum;
+          return sum + v.price * item.quantity;
+        }, 0);
+      } else if (appliedCoupon.categorySlug) {
+        eligibleSubtotal = cart.reduce((sum, item) => {
+          const p = visibleProducts.find((x) => x.id === item.productId);
+          const v = p?.variants.find((vx) => vx.id === item.variantId);
+          if (!p || !v || p.categorySlug !== appliedCoupon.categorySlug) return sum;
+          return sum + v.price * item.quantity;
+        }, 0);
       }
-      couponDiscount = Math.min(couponDiscount, subtotal);
+
+      if (eligibleSubtotal > 0 && eligibleSubtotal >= appliedCoupon.minOrder) {
+        if (appliedCoupon.discountType === "flat") {
+          couponDiscount = appliedCoupon.discountValue;
+        } else {
+          const raw = Math.round(
+            (eligibleSubtotal * appliedCoupon.discountValue) / 100
+          );
+          couponDiscount = appliedCoupon.maxDiscount
+            ? Math.min(raw, appliedCoupon.maxDiscount)
+            : raw;
+        }
+        couponDiscount = Math.min(couponDiscount, eligibleSubtotal);
+      }
     }
 
     const freeThreshold = selectedZone?.freeAbove ?? appConfig.freeDeliveryThreshold;
@@ -413,9 +469,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       total: afterCoupon + deliveryFee,
       freeDeliveryThreshold: freeThreshold,
       amountToFreeDelivery: Math.max(0, freeThreshold - afterCoupon),
-      meetsMinOrder: subtotal >= appConfig.minOrderAmount,
+      meetsMinOrder: subtotal >= (platformSettings.minOrderAmount ?? appConfig.minOrderAmount),
     };
-  }, [cart, visibleProducts, appliedCoupon, selectedZone]);
+  }, [cart, visibleProducts, appliedCoupon, selectedZone, platformSettings.minOrderAmount]);
 
   const selectZone = useCallback(
     (zoneId: string) => {
@@ -499,7 +555,38 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!coupon) {
         return { ok: false, message: "Invalid or expired coupon code." };
       }
-      if (cartTotals.subtotal < coupon.minOrder) {
+      if (coupon.maxUses && (coupon.usedCount ?? 0) >= coupon.maxUses) {
+        return { ok: false, message: `Coupon ${coupon.code} usage limit reached.` };
+      }
+      let eligibleSubtotal = cartTotals.subtotal;
+      if (coupon.sellerId) {
+        eligibleSubtotal = cart.reduce((sum, item) => {
+          const p = visibleProducts.find((x) => x.id === item.productId);
+          const v = p?.variants.find((vx) => vx.id === item.variantId);
+          if (!p || !v || p.sellerId !== coupon.sellerId) return sum;
+          return sum + v.price * item.quantity;
+        }, 0);
+        if (eligibleSubtotal <= 0) {
+          return {
+            ok: false,
+            message: `${coupon.code} is valid only on that seller's store items.`,
+          };
+        }
+      } else if (coupon.categorySlug) {
+        eligibleSubtotal = cart.reduce((sum, item) => {
+          const p = visibleProducts.find((x) => x.id === item.productId);
+          const v = p?.variants.find((vx) => vx.id === item.variantId);
+          if (!p || !v || p.categorySlug !== coupon.categorySlug) return sum;
+          return sum + v.price * item.quantity;
+        }, 0);
+        if (eligibleSubtotal <= 0) {
+          return {
+            ok: false,
+            message: `${coupon.code} applies only to ${coupon.categorySlug} items.`,
+          };
+        }
+      }
+      if (eligibleSubtotal < coupon.minOrder) {
         return {
           ok: false,
           message: `Minimum order of ${appConfig.currencySymbol}${coupon.minOrder} required for ${coupon.code}.`,
@@ -509,7 +596,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       saveAppliedCoupon(coupon.code);
       return { ok: true, message: `Coupon ${coupon.code} applied!` };
     },
-    [snapshot.coupons, cartTotals.subtotal]
+    [snapshot.coupons, cartTotals.subtotal, cart, visibleProducts]
   );
 
   const removeCoupon = useCallback(() => {
@@ -763,7 +850,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             sums.gross > 0
               ? Math.round((sums.weightedPctSum / sums.gross) * 10) / 10
               : snapshot.commissionConfig.globalDefaultPct;
-          const delFee = appConfig.shippingFeePerOrder;
+          const delFee =
+            seller?.customShippingFee !== undefined &&
+            seller?.customShippingFee !== null
+              ? seller.customShippingFee
+              : platformSettings.shippingFeePerOrder ?? appConfig.shippingFeePerOrder;
           return {
             id: `PAY-${randomNum}-${idx + 1}`,
             orderId,
@@ -1009,6 +1100,54 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           : [...prev.banners, banner];
         return { ...prev, banners };
       });
+    },
+    [updateSnapshot]
+  );
+
+  const setBannersOrder = useCallback(
+    (banners: HeroBanner[]) => {
+      updateSnapshot((prev) => ({ ...prev, banners }));
+    },
+    [updateSnapshot]
+  );
+
+  const updatePlatformSettings = useCallback(
+    (patch: Partial<PlatformSettings>) => {
+      updateSnapshot((prev) => {
+        const nextSettings: PlatformSettings = {
+          ...(prev.platformSettings ?? DEFAULT_PLATFORM_SETTINGS),
+          ...patch,
+        };
+        savePlatformSettings(nextSettings);
+        return {
+          ...prev,
+          platformSettings: nextSettings,
+          commissionConfig: {
+            ...prev.commissionConfig,
+            globalDefaultPct: nextSettings.defaultCommissionPercent,
+          },
+        };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const updateSellerAdminOverrides = useCallback(
+    (
+      sellerId: string,
+      overrides: {
+        customShippingFee?: number | null;
+        pinnedToHomepage?: boolean;
+        adminNotes?: string;
+      }
+    ) => {
+      saveSellerPref(sellerId, overrides);
+      updateSnapshot((prev) => ({
+        ...prev,
+        sellers: prev.sellers.map((s) =>
+          s.id === sellerId ? { ...s, ...overrides } : s
+        ),
+      }));
     },
     [updateSnapshot]
   );
@@ -1376,6 +1515,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ),
         sellers: snapshot.sellers,
         commissionConfig: snapshot.commissionConfig,
+        platformSettings,
         payoutLedger: snapshot.payoutLedger,
         reports: snapshot.reports,
         customer: snapshot.customer,
@@ -1428,6 +1568,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         upsertZone,
         upsertCoupon,
         upsertBanner,
+        setBannersOrder,
+        updatePlatformSettings,
+        updateSellerAdminOverrides,
         resetDemoData,
       }}
     >

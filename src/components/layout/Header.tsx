@@ -27,6 +27,7 @@ export function Header() {
     categories,
     customer,
     recordSearch,
+    platformSettings,
   } = useStore();
 
   const [query, setQuery] = useState("");
@@ -60,6 +61,14 @@ export function Header() {
 
   return (
     <header className="no-print sticky top-0 z-40 border-b border-[#E5E7EB] bg-white/95 backdrop-blur-md">
+      {platformSettings.announcementEnabled && platformSettings.announcementText && (
+        <div
+          className="px-3 py-1.5 text-center text-[11px] font-extrabold text-white"
+          style={{ backgroundColor: platformSettings.primaryColor || "#0C831F" }}
+        >
+          {platformSettings.announcementText}
+        </div>
+      )}
       <div className="mx-auto max-w-7xl px-3 sm:px-6">
         {/* Top Row: Brand + Location ETA + Desktop Nav */}
         <div className="flex h-16 items-center justify-between gap-3">
@@ -71,15 +80,15 @@ export function Header() {
             >
               <img
                 src={appConfig.logoUrl}
-                alt={appConfig.appName}
+                alt={platformSettings.appName}
                 className="h-9 w-9 rounded-xl object-contain"
               />
               <div className="hidden sm:block">
                 <div className="text-lg font-extrabold tracking-tight text-[#111827]">
-                  {appConfig.appName}
+                  {platformSettings.appName}
                 </div>
                 <div className="-mt-1 text-[10px] font-medium text-[#6B7280]">
-                  {appConfig.tagline}
+                  {platformSettings.tagline}
                 </div>
               </div>
             </Link>

@@ -11,11 +11,49 @@ import {
   SEED_SELLERS,
   SEED_ZONES,
 } from "@/data/seedData";
-import { CartItem, StoreSnapshot } from "@/types/store";
+import { appConfig } from "@/config/appConfig";
+import { CartItem, PlatformSettings, StoreSnapshot } from "@/types/store";
 
 const STORAGE_KEY = "omnimart_store_v13";
 const CART_KEY = "omnimart_cart_v1";
 const COUPON_KEY = "omnimart_active_coupon_v1";
+const PLATFORM_SETTINGS_KEY = "easely_platform_settings_v1";
+
+export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
+  appName: appConfig.appName,
+  tagline: appConfig.tagline,
+  supportPhone: appConfig.supportPhone,
+  supportWhatsApp: appConfig.supportWhatsApp,
+  primaryColor: appConfig.theme.primaryColor,
+  announcementText: "Fast Local Delivery across Baramulla & Kashmir • Free Delivery above ₹299",
+  announcementEnabled: false,
+  sellerRegistrationFee: appConfig.sellerRegistrationFee,
+  defaultCommissionPercent: appConfig.defaultCommissionPercent,
+  shippingFeePerOrder: appConfig.shippingFeePerOrder,
+  minOrderAmount: appConfig.minOrderAmount,
+  showFlashDeals: true,
+  showOfficialStores: true,
+};
+
+export function loadPlatformSettings(): PlatformSettings {
+  if (typeof window === "undefined") return DEFAULT_PLATFORM_SETTINGS;
+  try {
+    const raw = localStorage.getItem(PLATFORM_SETTINGS_KEY);
+    if (!raw) return DEFAULT_PLATFORM_SETTINGS;
+    return { ...DEFAULT_PLATFORM_SETTINGS, ...(JSON.parse(raw) as Partial<PlatformSettings>) };
+  } catch {
+    return DEFAULT_PLATFORM_SETTINGS;
+  }
+}
+
+export function savePlatformSettings(settings: PlatformSettings): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(PLATFORM_SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function isSupabaseConfigured(): boolean {
   return Boolean(
@@ -38,6 +76,7 @@ export function getDefaultSnapshot(): StoreSnapshot {
     reports: SEED_REPORTS,
     customer: SEED_CUSTOMER,
     selectedZoneId: SEED_ZONES[0].id,
+    platformSettings: DEFAULT_PLATFORM_SETTINGS,
   };
 }
 
