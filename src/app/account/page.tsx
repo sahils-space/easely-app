@@ -2,13 +2,19 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
+  Bell,
+  ChevronRight,
+  Gift,
   Heart,
+  HelpCircle,
   LogOut,
   MapPin,
+  MessageSquareWarning,
   Package,
   RotateCcw,
+  Share2,
   Store,
   User,
 } from "lucide-react";
@@ -18,7 +24,6 @@ import { ProductCard } from "@/components/product/ProductCard";
 import { EmailOtpGoogleAuth } from "@/components/auth/EmailOtpGoogleAuth";
 
 export default function AccountPage() {
-  const router = useRouter();
   const {
     customer,
     userOrders,
@@ -29,7 +34,10 @@ export default function AccountPage() {
     setCartOpen,
   } = useStore();
 
-  const [tab, setTab] = useState<"orders" | "wishlist" | "addresses">("orders");
+  const [section, setSection] = useState<
+    "overview" | "orders" | "addresses" | "wishlist" | "faqs"
+  >("overview");
+  const [sharedCopied, setSharedCopied] = useState(false);
 
   const wishlistProducts = products.filter((p) =>
     customer.wishlist.includes(p.id)
@@ -44,229 +52,346 @@ export default function AccountPage() {
     setCartOpen(true);
   };
 
-  return (
-    <div className="mx-auto max-w-6xl space-y-5 px-3 py-5 sm:px-6">
-      {/* Profile / Login Card */}
-      <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
-        {customer.isLoggedIn ? (
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#0C831F]">
-                <User className="h-6 w-6" />
-              </div>
-              <div>
-                <h1 className="text-lg font-extrabold text-[#111827]">
-                  {customer.name}
-                </h1>
-                <p className="text-xs text-[#6B7280]">
-                  {customer.phone} • {customer.email}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Link
-                href="/seller"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-3.5 py-2 text-xs font-bold text-[#0C831F] hover:bg-[#F4F6F8]"
-              >
-                <Store className="h-4 w-4" /> Seller Hub
-              </Link>
-              <button
-                type="button"
-                onClick={logoutCustomer}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-3.5 py-2 text-xs font-bold text-red-600 hover:bg-red-50"
-              >
-                <LogOut className="h-4 w-4" /> Sign Out
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h1 className="text-lg font-extrabold text-[#111827]">
-                  Sign in to {appConfig.appName}
-                </h1>
-                <p className="text-xs text-[#6B7280]">
-                  Sign in with Google or Email OTP to sync orders & saved addresses
-                </p>
-              </div>
-              <Link
-                href="/seller"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-3 py-1.5 text-xs font-bold text-[#0C831F]"
-              >
-                <Store className="h-4 w-4" /> Open Seller Hub
-              </Link>
-            </div>
+  const completionPct =
+    [customer.name, customer.phone, customer.email, customer.addresses[0]].filter(
+      Boolean
+    ).length * 25;
 
+  const referralCode = `EASELY${(customer.name || "USER")
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .slice(0, 4)
+    .toUpperCase()}50`;
+
+  const handleShareReferral = () => {
+    const text = `Shop on ${appConfig.appName} for 15-min essentials & books! Use code ${referralCode}`;
+    navigator.clipboard?.writeText(text).catch(() => undefined);
+    setSharedCopied(true);
+    setTimeout(() => setSharedCopied(false), 2000);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F7F8FA] pb-24">
+      {/* Clean White Top Bar with <- and centered "Account" */}
+      <header className="sticky top-0 z-30 border-b border-[#F3F4F6] bg-white px-4 py-3.5">
+        <div className="relative mx-auto flex max-w-3xl items-center justify-center">
+          <Link
+            href="/"
+            aria-label="Back to Home"
+            className="absolute left-0 flex h-9 w-9 items-center justify-center rounded-xl bg-[#F7F8FA] text-[#111827] hover:bg-[#E5E7EB]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+          <h1 className="text-base font-extrabold text-[#111827]">Account</h1>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-3xl space-y-4 px-3 py-4 sm:px-6">
+        {!customer.isLoggedIn ? (
+          <div className="rounded-2xl border border-[#F3F4F6] bg-white p-5 shadow-xs space-y-4">
+            <div>
+              <h2 className="text-lg font-extrabold text-[#111827]">
+                Sign in to {appConfig.appName}
+              </h2>
+              <p className="text-xs text-[#6B7280]">
+                Sign in with Google or Email OTP to sync orders &amp; saved
+                addresses
+              </p>
+            </div>
             <EmailOtpGoogleAuth
               nextPath="/account"
-              title="Verify with Google or Email OTP"
-              subtitle="Enter your email address to receive a one-time code."
-              onVerified={(user) => {
-                loginCustomer(user.name, "", user.email);
-              }}
+              onVerified={({ email, name, id }) =>
+                loginCustomer(name, "", email, id)
+              }
             />
           </div>
+        ) : (
+          <>
+            {/* Profile Card */}
+            <div className="rounded-2xl border border-[#F3F4F6] bg-white p-4 shadow-xs">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#E0F7FA] text-[#00796B]">
+                    <User className="h-7 w-7" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="truncate text-base font-extrabold text-[#111827]">
+                      {customer.name}
+                    </h2>
+                    <p className="truncate text-xs text-[#6B7280]">
+                      {customer.phone || customer.email}
+                    </p>
+                    <p className="mt-0.5 text-[11px] font-medium text-[#6B7280]">
+                      {appConfig.appName} since 2026
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={logoutCustomer}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-100"
+                >
+                  <LogOut className="h-3.5 w-3.5" /> Sign Out
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSection("addresses")}
+                className="mt-3 flex w-full items-center justify-between rounded-xl bg-[#FFF3E0]/70 px-3 py-2 text-xs font-extrabold text-[#D97706]"
+              >
+                <span>{completionPct}% profile complete</span>
+                <span className="inline-flex items-center gap-0.5">
+                  Complete profile <ChevronRight className="h-3.5 w-3.5" />
+                </span>
+              </button>
+            </div>
+
+            {/* 3-Column Quick Action Grid */}
+            <div className="grid grid-cols-3 gap-2.5">
+              <Link
+                href="/orders"
+                className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-[#F3F4F6] bg-white p-3.5 text-center shadow-xs transition hover:border-[#00B14F]"
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EAF2FF] text-[#1E88E5]">
+                  <Package className="h-5 w-5" />
+                </span>
+                <span className="text-xs font-extrabold text-[#111827]">
+                  My Orders
+                </span>
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => setSection("addresses")}
+                className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-[#F3F4F6] bg-white p-3.5 text-center shadow-xs transition hover:border-[#00B14F]"
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E6F9EE] text-[#00B14F]">
+                  <MapPin className="h-5 w-5" />
+                </span>
+                <span className="text-xs font-extrabold text-[#111827]">
+                  Addresses
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSection("faqs")}
+                className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-[#F3F4F6] bg-white p-3.5 text-center shadow-xs transition hover:border-[#00B14F]"
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF3E0] text-[#D97706]">
+                  <HelpCircle className="h-5 w-5" />
+                </span>
+                <span className="text-xs font-extrabold text-[#111827]">
+                  FAQs
+                </span>
+              </button>
+            </div>
+
+            {/* Split Refer & Earn Card */}
+            <div className="flex overflow-hidden rounded-2xl border border-[#F3F4F6] bg-white shadow-xs">
+              <div className="flex-1 p-4 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#00796B]">
+                  <Gift className="h-3.5 w-3.5 text-[#00B14F]" /> REFER &amp; EARN
+                </div>
+                <p className="text-sm font-extrabold text-[#111827]">
+                  Invite friends &amp; earn rewards
+                </p>
+                <span className="inline-block rounded-lg border border-dashed border-[#00796B]/40 bg-[#E6F9EE] px-2.5 py-1 font-mono text-xs font-extrabold text-[#00796B]">
+                  {referralCode}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleShareReferral}
+                className="flex w-20 shrink-0 flex-col items-center justify-center gap-1 bg-[#E0F7FA] px-2 text-xs font-extrabold text-[#00796B] hover:bg-[#B2EBF2]"
+              >
+                <Share2 className="h-4 w-4" />
+                <span>{sharedCopied ? "Copied!" : "Share"}</span>
+              </button>
+            </div>
+
+            {/* Clean White Menu List */}
+            <div className="divide-y divide-[#F3F4F6] overflow-hidden rounded-2xl border border-[#F3F4F6] bg-white shadow-xs text-xs">
+              <button
+                type="button"
+                onClick={() => setSection("addresses")}
+                className="flex w-full items-center justify-between px-4 py-3.5 text-left font-bold text-[#111827] hover:bg-[#F7F8FA]"
+              >
+                <span className="inline-flex items-center gap-3">
+                  <MapPin className="h-4 w-4 text-[#00796B]" /> Saved addresses (
+                  {customer.addresses.length})
+                </span>
+                <ChevronRight className="h-4 w-4 text-[#6B7280]" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSection("wishlist")}
+                className="flex w-full items-center justify-between px-4 py-3.5 text-left font-bold text-[#111827] hover:bg-[#F7F8FA]"
+              >
+                <span className="inline-flex items-center gap-3">
+                  <Heart className="h-4 w-4 text-[#EC4899]" /> Wishlist (
+                  {wishlistProducts.length})
+                </span>
+                <ChevronRight className="h-4 w-4 text-[#6B7280]" />
+              </button>
+
+              <Link
+                href="/orders"
+                className="flex w-full items-center justify-between px-4 py-3.5 text-left font-bold text-[#111827] hover:bg-[#F7F8FA]"
+              >
+                <span className="inline-flex items-center gap-3">
+                  <Bell className="h-4 w-4 text-[#1E88E5]" /> Order updates &amp;
+                  notifications ({userOrders.length})
+                </span>
+                <ChevronRight className="h-4 w-4 text-[#6B7280]" />
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => setSection("overview")}
+                className="flex w-full items-center justify-between px-4 py-3.5 text-left font-bold text-[#111827] hover:bg-[#F7F8FA]"
+              >
+                <span className="inline-flex items-center gap-3">
+                  <User className="h-4 w-4 text-[#00796B]" /> Account details
+                </span>
+                <ChevronRight className="h-4 w-4 text-[#6B7280]" />
+              </button>
+
+              <a
+                href={`https://wa.me/${appConfig.supportWhatsApp}`}
+                target="_blank"
+                rel="noreferrer"
+                className="flex w-full items-center justify-between px-4 py-3.5 text-left font-bold text-[#111827] hover:bg-[#F7F8FA]"
+              >
+                <span className="inline-flex items-center gap-3">
+                  <MessageSquareWarning className="h-4 w-4 text-[#D97706]" /> My
+                  complaints &amp; support
+                </span>
+                <ChevronRight className="h-4 w-4 text-[#6B7280]" />
+              </a>
+
+              <Link
+                href="/seller"
+                className="flex w-full items-center justify-between px-4 py-3.5 text-left font-bold text-[#00796B] hover:bg-[#F7F8FA]"
+              >
+                <span className="inline-flex items-center gap-3">
+                  <Store className="h-4 w-4" /> Seller Hub Portal
+                </span>
+                <ChevronRight className="h-4 w-4 text-[#00796B]" />
+              </Link>
+            </div>
+
+            {/* Active Section Content */}
+            {section === "orders" && (
+              <div className="space-y-3">
+                {userOrders.map((o) => (
+                  <div
+                    key={o.id}
+                    className="rounded-2xl border border-[#F3F4F6] bg-white p-4 shadow-xs"
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-extrabold text-[#111827]">
+                        {o.id}
+                      </p>
+                      <span className="text-sm font-extrabold text-[#111827]">
+                        {formatPrice(o.total)}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleReorder(o.id)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#00B14F] px-3 py-1.5 text-xs font-bold text-[#00B14F]"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" /> Reorder
+                      </button>
+                      <Link
+                        href={`/orders/${o.id}`}
+                        className="rounded-xl bg-[#00796B] px-3 py-1.5 text-xs font-bold text-white"
+                      >
+                        View
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {section === "wishlist" && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {wishlistProducts.length === 0 ? (
+                  <div className="col-span-full rounded-2xl border border-[#F3F4F6] bg-white p-6 text-center text-xs text-[#6B7280]">
+                    Your wishlist is empty. Tap the heart icon on any product to
+                    save it here.
+                  </div>
+                ) : (
+                  wishlistProducts.map((p) => (
+                    <ProductCard key={p.id} product={p} />
+                  ))
+                )}
+              </div>
+            )}
+
+            {section === "addresses" && (
+              <div className="space-y-2.5">
+                {customer.addresses.length === 0 ? (
+                  <div className="rounded-2xl border border-[#F3F4F6] bg-white p-6 text-center text-xs text-[#6B7280]">
+                    No saved addresses yet. Add one during checkout.
+                  </div>
+                ) : (
+                  customer.addresses.map((a, idx) => (
+                    <div
+                      key={a.id}
+                      className="rounded-2xl border border-[#F3F4F6] bg-white p-4 text-xs shadow-xs"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="font-extrabold text-[#111827]">
+                          {a.fullName} ({a.type})
+                        </span>
+                        {idx === 0 && (
+                          <span className="rounded-full bg-[#EAF2FF] px-2 py-0.5 text-[10px] font-extrabold text-[#1E88E5]">
+                            Default
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-[#6B7280]">
+                        {a.houseFlat}, {a.streetArea}, {a.town}, {a.district} —{" "}
+                        {a.pincode}
+                      </p>
+                      <p className="mt-0.5 font-semibold text-[#111827]">
+                        Phone: {a.phone}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {section === "faqs" && (
+              <div className="rounded-2xl border border-[#F3F4F6] bg-white p-4 text-xs shadow-xs space-y-2">
+                <p className="font-extrabold text-[#111827]">
+                  Quick Help &amp; FAQs
+                </p>
+                <p className="text-[#6B7280]">
+                  • <strong>Delivery Time:</strong> 15–30 minutes in quick zones;
+                  same-day/next-day across Kashmir.
+                </p>
+                <p className="text-[#6B7280]">
+                  • <strong>Payments:</strong> Cash on Delivery (COD), UPI, Cards
+                  &amp; Wallets via Razorpay.
+                </p>
+                <p className="text-[#6B7280]">
+                  • <strong>Support:</strong> WhatsApp or call{" "}
+                  {appConfig.supportPhone}.
+                </p>
+              </div>
+            )}
+          </>
         )}
       </div>
-
-      {/* Tabs */}
-      <div className="flex gap-2 overflow-x-auto">
-        {[
-          {
-            id: "orders" as const,
-            label: `My Orders (${customer.isLoggedIn ? userOrders.length : 0})`,
-            icon: Package,
-          },
-          {
-            id: "wishlist" as const,
-            label: `Wishlist (${customer.isLoggedIn ? wishlistProducts.length : 0})`,
-            icon: Heart,
-          },
-          {
-            id: "addresses" as const,
-            label: `Saved Addresses (${customer.isLoggedIn ? customer.addresses.length : 0})`,
-            icon: MapPin,
-          },
-        ].map((t) => {
-          const Icon = t.icon;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
-                tab === t.id
-                  ? "bg-[#0C831F] text-white"
-                  : "border border-[#E5E7EB] bg-white text-[#111827]"
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Tab Content */}
-      {!customer.isLoggedIn ? (
-        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center">
-          <Package className="mx-auto h-8 w-8 text-[#9CA3AF]" />
-          <h2 className="mt-2 text-sm font-extrabold text-[#111827]">
-            Sign in to view your orders, wishlist &amp; saved addresses
-          </h2>
-          <p className="mt-1 text-xs text-[#6B7280]">
-            Your order history is strictly private to your signed-in email account.
-          </p>
-        </div>
-      ) : (
-        <>
-          {tab === "orders" && (
-            <div className="space-y-3">
-              {userOrders.length === 0 ? (
-                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center">
-                  <Package className="mx-auto h-8 w-8 text-[#9CA3AF]" />
-                  <p className="mt-2 text-sm font-extrabold text-[#111827]">
-                    No orders yet for {customer.email || customer.name}
-                  </p>
-                  <p className="mt-1 text-xs text-[#6B7280]">
-                    Orders you place while signed in with this account will appear here.
-                  </p>
-                  <Link
-                    href="/"
-                    className="mt-4 inline-block rounded-xl bg-[#0C831F] px-5 py-2 text-xs font-extrabold text-white"
-                  >
-                    Start Shopping
-                  </Link>
-                </div>
-              ) : (
-                userOrders.map((order) => (
-            <div
-              key={order.id}
-              className="rounded-2xl border border-[#E5E7EB] bg-white p-4 space-y-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F4F6F8] pb-2.5">
-                <div>
-                  <span className="text-sm font-extrabold text-[#111827]">
-                    {order.id}
-                  </span>
-                  <span className="ml-2 text-xs text-[#6B7280]">
-                    {new Date(order.createdAt).toLocaleDateString()}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-xs font-bold text-[#0C831F]">
-                    {order.status}
-                  </span>
-                  <span className="text-sm font-extrabold text-[#111827]">
-                    {formatPrice(order.total)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-[#4B5563]">
-                  {order.items.map((i) => `${i.title} (${i.quantity})`).join(", ")}
-                </p>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleReorder(order.id)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-[#0C831F] bg-[#ECFDF5] px-3 py-1.5 text-xs font-bold text-[#0C831F] hover:bg-[#0C831F] hover:text-white"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" /> Reorder
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => router.push(`/orders/${order.id}`)}
-                    className="rounded-xl bg-[#2874F0] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1D4ED8]"
-                  >
-                    Track & Invoice
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))
-              )}
-        </div>
-      )}
-
-      {tab === "wishlist" && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-          {wishlistProducts.map((p) => (
-            <ProductCard key={p.id} product={p} />
-          ))}
-        </div>
-      )}
-
-      {tab === "addresses" && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {customer.addresses.map((addr) => (
-            <div
-              key={addr.id}
-              className="rounded-2xl border border-[#E5E7EB] bg-white p-4 text-xs"
-            >
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-[#111827]">
-                  {addr.fullName}
-                </span>
-                <span className="rounded bg-[#F4F6F8] px-2 py-0.5 text-[10px] font-bold uppercase text-[#6B7280]">
-                  {addr.type}
-                </span>
-              </div>
-              <p className="mt-1 text-[#4B5563]">
-                {addr.houseFlat}, {addr.streetArea}, {addr.town}, {addr.district}{" "}
-                — {addr.pincode}
-              </p>
-              <p className="mt-1 font-semibold text-[#111827]">
-                Phone: {addr.phone}
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
-        </>
-      )}
     </div>
   );
 }

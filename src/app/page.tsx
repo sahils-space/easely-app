@@ -2,7 +2,15 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, ShoppingBag, Store } from "lucide-react";
+import {
+  ArrowRight,
+  BadgeCheck,
+  Bike,
+  ChevronRight,
+  ShoppingBag,
+  Sparkles,
+  Store,
+} from "lucide-react";
 import { appConfig } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
 import { getSellerSlug } from "@/lib/shopWindows";
@@ -12,9 +20,16 @@ import { FlashSaleStrip } from "@/components/home/FlashSaleStrip";
 import { ProductRail } from "@/components/home/ProductRail";
 
 export default function HomePage() {
-  const { visibleProducts, sellers, selectedZone, isHydrated, platformSettings } =
-    useStore();
+  const {
+    visibleProducts,
+    sellers,
+    selectedZone,
+    isHydrated,
+    platformSettings,
+    userOrders,
+  } = useStore();
   const active = visibleProducts;
+
   const officialStores = sellers.filter(
     (s) =>
       s.status === "active" &&
@@ -22,35 +37,115 @@ export default function HomePage() {
       (s.isOfficialVerified || s.pinnedToHomepage)
   );
 
-  const trending = active.filter((p) => p.tags.includes("trending"));
-  const bestSellers = active.filter((p) => p.tags.includes("best-seller"));
+  const activeOrder = userOrders.find(
+    (o) => !["Delivered", "Cancelled", "Returned"].includes(o.status)
+  );
+
+  const trending =
+    active.filter((p) => p.tags.includes("trending")).length > 0
+      ? active.filter((p) => p.tags.includes("trending"))
+      : active.slice(0, 10);
+  const bestSellers =
+    active.filter((p) => p.tags.includes("best-seller")).length > 0
+      ? active.filter((p) => p.tags.includes("best-seller"))
+      : active.slice(10, 20);
   const under199 = active.filter((p) => (p.variants[0]?.price ?? 999) <= 199);
   const topRated = [...active].sort((a, b) => b.rating - a.rating).slice(0, 10);
 
   if (!isHydrated) {
     return (
-      <div className="mx-auto max-w-7xl space-y-6 px-3 py-5 sm:px-6">
-        <div className="h-44 animate-pulse rounded-2xl bg-gray-200" />
-        <div className="grid grid-cols-4 gap-3 sm:grid-cols-8">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="h-24 animate-pulse rounded-2xl bg-gray-200" />
-          ))}
+      <div className="mx-auto max-w-7xl space-y-5 px-3 py-5 sm:px-6">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="h-24 animate-pulse rounded-2xl bg-gray-200" />
+          <div className="h-24 animate-pulse rounded-2xl bg-gray-200" />
         </div>
+        <div className="h-44 animate-pulse rounded-2xl bg-gray-200" />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-3 py-4 sm:px-6 sm:py-6">
+    <div className="mx-auto max-w-7xl space-y-5 px-3 pb-24 pt-4 sm:px-6 sm:pt-5">
+      {/* 2-Card SpeedyKart Vertical Switcher */}
+      <section className="grid grid-cols-2 gap-3">
+        <Link
+          href="/categories"
+          className="group flex items-center justify-between gap-2 rounded-2xl border border-[#1E88E5]/20 bg-[#EAF2FF] p-3.5 shadow-xs transition hover:border-[#1E88E5]"
+        >
+          <div className="min-w-0">
+            <span className="inline-block rounded-full bg-[#1E88E5] px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white">
+              15-Min Mart
+            </span>
+            <h2 className="mt-1 truncate text-sm font-black text-[#111827] sm:text-base">
+              {platformSettings.appName} Mart
+            </h2>
+            <p className="truncate text-[11px] font-medium text-[#4B5563]">
+              Groceries, Books &amp; Daily
+            </p>
+          </div>
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white text-[#1E88E5] shadow-xs group-hover:scale-105 transition">
+            <ShoppingBag className="h-5 w-5" />
+          </div>
+        </Link>
+
+        <Link
+          href={
+            officialStores[0]
+              ? `/shop/${getSellerSlug(officialStores[0], sellers)}`
+              : "/categories?cat=books"
+          }
+          className="group flex items-center justify-between gap-2 rounded-2xl border border-[#00B14F]/25 bg-[#F3FAEE] p-3.5 shadow-xs transition hover:border-[#00B14F]"
+        >
+          <div className="min-w-0">
+            <span className="inline-block rounded-full bg-[#00B14F] px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white">
+              Verified
+            </span>
+            <h2 className="mt-1 truncate text-sm font-black text-[#111827] sm:text-base">
+              Brand Shops
+            </h2>
+            <p className="truncate text-[11px] font-medium text-[#4B5563]">
+              {officialStores[0]?.storeName || "Official Stores"}
+            </p>
+          </div>
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white text-[#00B14F] shadow-xs group-hover:scale-105 transition">
+            <Store className="h-5 w-5" />
+          </div>
+        </Link>
+      </section>
+
       <HeroCarousel />
+
+      {/* Live Order Floating Pill */}
+      {activeOrder && (
+        <Link
+          href={`/orders/${activeOrder.id}`}
+          className="flex items-center justify-between gap-3 rounded-2xl border border-[#1E88E5]/25 bg-white px-4 py-3 shadow-md transition hover:border-[#1E88E5]"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EAF2FF] text-[#1E88E5]">
+              <Bike className="h-4 w-4" />
+            </span>
+            <p className="truncate text-xs font-extrabold text-[#111827] sm:text-sm">
+              {activeOrder.status} · Track live ·{" "}
+              <span className="text-[#1E88E5]">#{activeOrder.id}</span>
+            </p>
+          </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-[#1E88E5]" />
+        </Link>
+      )}
+
       <CategoryStrip />
 
       {platformSettings.showOfficialStores && officialStores.length > 0 && (
-        <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5">
+        <section
+          id="official-stores"
+          className="rounded-2xl border border-[#F3F4F6] bg-white p-4 shadow-xs sm:p-5"
+        >
           <div className="mb-3 flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-extrabold text-[#111827] sm:text-lg">
-                Official Brand Stores
+              <h2 className="flex items-center gap-1.5 text-base font-extrabold text-[#111827] sm:text-lg">
+                <Sparkles className="h-4 w-4 text-[#00B14F]" /> Official Brand
+                Stores
               </h2>
               <p className="text-xs text-[#6B7280]">
                 Verified storefronts with curated sections &amp; direct dispatch
@@ -64,10 +159,10 @@ export default function HomePage() {
                 <Link
                   key={store.id}
                   href={`/shop/${getSellerSlug(store, sellers)}`}
-                  className="group flex items-center justify-between gap-3 rounded-2xl border border-[#E5E7EB] bg-gradient-to-r from-[#F8FAFC] to-[#EFF6FF] p-3.5 transition-all hover:border-[#2874F0] hover:shadow-md"
+                  className="group flex items-center justify-between gap-3 rounded-2xl border border-[#F3F4F6] bg-[#EAF2FF]/60 p-3.5 transition-all hover:border-[#1E88E5] hover:shadow-sm"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E5E7EB] bg-white text-[#2874F0] shadow-sm">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E5E7EB] bg-white text-[#1E88E5] shadow-xs">
                       {store.logoUrl ? (
                         <img
                           src={store.logoUrl}
@@ -80,17 +175,17 @@ export default function HomePage() {
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="truncate text-sm font-extrabold text-[#111827] group-hover:text-[#2874F0]">
+                        <span className="truncate text-sm font-extrabold text-[#111827] group-hover:text-[#1E88E5]">
                           {store.storeName}
                         </span>
-                        <BadgeCheck className="h-4 w-4 shrink-0 text-[#2874F0]" />
+                        <BadgeCheck className="h-4 w-4 shrink-0 text-[#1E88E5]" />
                       </div>
                       <p className="truncate text-xs text-[#6B7280]">
                         {storeCount} products • {store.district}
                       </p>
                     </div>
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-white px-3 py-1.5 text-xs font-extrabold text-[#2874F0] shadow-sm group-hover:bg-[#2874F0] group-hover:text-white">
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-white px-3 py-1.5 text-xs font-extrabold text-[#1E88E5] shadow-xs group-hover:bg-[#1E88E5] group-hover:text-white">
                     Visit <ArrowRight className="h-3.5 w-3.5" />
                   </span>
                 </Link>
@@ -101,20 +196,21 @@ export default function HomePage() {
       )}
 
       {active.length === 0 ? (
-        <section className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center space-y-3">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#0C831F]">
+        <section className="space-y-3 rounded-2xl border border-[#F3F4F6] bg-white p-8 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E6F9EE] text-[#00B14F]">
             <ShoppingBag className="h-6 w-6" />
           </div>
           <h2 className="text-lg font-extrabold text-[#111827]">
             Stores are stocking up — new products launching soon!
           </h2>
           <p className="mx-auto max-w-md text-xs text-[#6B7280]">
-            Fresh essentials, electronics, fashion, and local deals are arriving shortly.
+            Fresh essentials, electronics, fashion, and local deals are arriving
+            shortly.
           </p>
           <div className="flex flex-wrap justify-center gap-2.5 pt-1">
             <Link
               href="/categories"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0C831F] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#096A19]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#00B14F] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#009944]"
             >
               Browse All Categories
             </Link>
@@ -124,33 +220,33 @@ export default function HomePage() {
         <>
           {platformSettings.showFlashDeals && <FlashSaleStrip />}
 
-      <ProductRail
-        title={`Trending Near ${selectedZone.town}`}
-        subtitle={`Fastest moving picks in ${selectedZone.district}`}
-        href="/categories?sort=featured"
-        products={trending}
-      />
+          <ProductRail
+            title={`Trending Near ${selectedZone.town}`}
+            subtitle={`Fastest moving picks in ${selectedZone.district}`}
+            href="/categories?sort=featured"
+            products={trending}
+          />
 
-      <ProductRail
-        title="Best Sellers"
-        subtitle={`Customer favorites across ${appConfig.appName}`}
-        href="/categories?sort=rating"
-        products={bestSellers}
-      />
+          <ProductRail
+            title="Best Sellers"
+            subtitle={`Customer favorites across ${appConfig.appName}`}
+            href="/categories?sort=rating"
+            products={bestSellers}
+          />
 
-      <ProductRail
-        title={`Under ${appConfig.currencySymbol}199`}
-        subtitle="Everyday steals & quick basket fillers"
-        href="/categories?maxPrice=199"
-        products={under199}
-      />
+          <ProductRail
+            title={`Under ${appConfig.currencySymbol}199`}
+            subtitle="Everyday steals & quick basket fillers"
+            href="/categories?maxPrice=199"
+            products={under199}
+          />
 
-      <ProductRail
-        title="Top Rated (4.5★ & Above)"
-        subtitle="Highest rated products with verified reviews"
-        href="/categories?minRating=4"
-        products={topRated}
-      />
+          <ProductRail
+            title="Top Rated (4.5★ & Above)"
+            subtitle="Highest rated products with verified reviews"
+            href="/categories?minRating=4"
+            products={topRated}
+          />
         </>
       )}
     </div>

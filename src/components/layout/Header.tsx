@@ -2,10 +2,12 @@
 
 import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
+  Check,
   ChevronDown,
   Clock,
+  Gift,
   MapPin,
   Search,
   ShoppingCart,
@@ -13,18 +15,18 @@ import {
   User,
   X,
 } from "lucide-react";
-import { appConfig, formatPrice } from "@/config/appConfig";
+import { formatPrice } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
 
 export function Header() {
   const router = useRouter();
+  const pathname = usePathname();
   const {
     selectedZone,
     cartTotals,
     setCartOpen,
     setLocationModalOpen,
     visibleProducts,
-    categories,
     customer,
     recordSearch,
     platformSettings,
@@ -47,6 +49,16 @@ export function Header() {
       .slice(0, 6);
   }, [query, visibleProducts]);
 
+  // Dedicated full-bleed / custom top bars handle these screens
+  if (
+    pathname === "/categories" ||
+    pathname.startsWith("/checkout") ||
+    pathname.startsWith("/orders") ||
+    pathname.startsWith("/account")
+  ) {
+    return null;
+  }
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = query.trim();
@@ -59,75 +71,122 @@ export function Header() {
     router.push(`/search?q=${encodeURIComponent(trimmed)}`);
   };
 
+  const etaHeadline =
+    selectedZone.deliveryType === "quick" ? "15 Minutes" : "30 Minutes";
+
   return (
-    <header className="no-print sticky top-0 z-40 border-b border-[#E5E7EB] bg-white/95 backdrop-blur-md">
+    <header className="no-print sticky top-0 z-40 shadow-sm">
       {platformSettings.announcementEnabled && platformSettings.announcementText && (
         <div
           className="px-3 py-1.5 text-center text-[11px] font-extrabold text-white"
-          style={{ backgroundColor: platformSettings.primaryColor || "#0C831F" }}
+          style={{ backgroundColor: platformSettings.primaryColor || "#00B14F" }}
         >
           {platformSettings.announcementText}
         </div>
       )}
-      <div className="mx-auto max-w-7xl px-3 sm:px-6">
-        {/* Top Row: Brand + Location ETA + Desktop Nav */}
-        <div className="flex h-16 items-center justify-between gap-3">
-          {/* Left: Brand & Location */}
-          <div className="flex min-w-0 items-center gap-3 sm:gap-5">
-            <Link
-              href="/"
-              className="flex shrink-0 items-center gap-2 focus:outline-none"
-            >
-              <img
-                src={appConfig.logoUrl}
-                alt={platformSettings.appName}
-                className="h-9 w-9 rounded-xl object-contain"
-              />
-              <div className="hidden sm:block">
-                <div className="text-lg font-extrabold tracking-tight text-[#111827]">
-                  {platformSettings.appName}
-                </div>
-                <div className="-mt-1 text-[10px] font-medium text-[#6B7280]">
-                  {platformSettings.tagline}
-                </div>
-              </div>
-            </Link>
 
-            <div className="h-7 w-px bg-[#E5E7EB] hidden sm:block" />
-
-            {/* Zepto/Blinkit Location & ETA Trigger */}
+      <div
+        className="text-white"
+        style={{
+          background: "linear-gradient(180deg, #00796B 0%, #00695C 100%)",
+        }}
+      >
+        <div className="mx-auto max-w-7xl px-3 pb-3 pt-2.5 sm:px-6">
+          {/* Top Row: ETA + Pin Location (Left) & Frosted Circular Icons (Right) */}
+          <div className="flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => setLocationModalOpen(true)}
-              className="flex min-w-0 items-center gap-2 rounded-xl px-2 py-1.5 text-left transition hover:bg-[#F4F6F8]"
+              className="flex min-w-0 flex-col items-start text-left focus:outline-none"
             >
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#ECFDF5] text-[#0C831F]">
-                {selectedZone.deliveryType === "quick" ? (
-                  <Clock className="h-4 w-4" />
-                ) : (
-                  <MapPin className="h-4 w-4" />
-                )}
+              <div className="flex items-center gap-1.5">
+                <Clock className="h-4 w-4 shrink-0 text-white" />
+                <span className="text-base font-black tracking-tight text-white sm:text-lg">
+                  {etaHeadline}
+                </span>
+                <span className="hidden rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white sm:inline-block">
+                  {platformSettings.appName}
+                </span>
               </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1 text-xs font-bold text-[#111827]">
-                  <span className="truncate">
-                    {selectedZone.deliveryType === "quick"
-                      ? `Delivery in ${selectedZone.etaText}`
-                      : selectedZone.etaText}
-                  </span>
-                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#6B7280]" />
-                </div>
-                <p className="truncate text-[11px] text-[#6B7280]">
-                  {selectedZone.town} {selectedZone.pincode} • {selectedZone.district}
-                </p>
+              <div className="mt-0.5 flex max-w-[230px] items-center gap-1 text-xs font-medium text-white/90 sm:max-w-sm">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-[#E0F7FA]" />
+                <span className="truncate">
+                  {selectedZone.town} {selectedZone.pincode} ·{" "}
+                  {selectedZone.district}
+                </span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-white/80" />
               </div>
             </button>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <Link
+                href="/"
+                className="hidden rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/25 md:inline-flex"
+              >
+                Home
+              </Link>
+              <Link
+                href="/categories"
+                className="hidden rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/25 md:inline-flex"
+              >
+                Categories
+              </Link>
+              <Link
+                href="/orders"
+                className="hidden rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/25 md:inline-flex"
+              >
+                Orders
+              </Link>
+              <Link
+                href="/seller"
+                className="hidden items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/25 md:inline-flex"
+              >
+                <Store className="h-3.5 w-3.5" /> Sell
+              </Link>
+
+              {/* Circular Frosted Gift / Offers Button */}
+              <Link
+                href="/categories?sort=discount"
+                aria-label="Offers & Deals"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition hover:bg-white/25"
+              >
+                <Gift className="h-4 w-4" />
+              </Link>
+
+              {/* Circular Frosted Profile / Account Button */}
+              <Link
+                href="/account"
+                aria-label="Account"
+                className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition hover:bg-white/25"
+              >
+                <User className="h-4 w-4" />
+                {customer.isLoggedIn && (
+                  <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#00B14F] ring-2 ring-[#00796B]" />
+                )}
+              </Link>
+
+              {/* Desktop Cart Pill */}
+              <button
+                type="button"
+                onClick={() => setCartOpen(true)}
+                className="hidden items-center gap-1.5 rounded-full bg-[#00B14F] px-3.5 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#009944] md:inline-flex"
+              >
+                <ShoppingCart className="h-4 w-4" />
+                {cartTotals.itemCount > 0 ? (
+                  <span>
+                    {cartTotals.itemCount} • {formatPrice(cartTotals.total)}
+                  </span>
+                ) : (
+                  <span>Cart</span>
+                )}
+              </button>
+            </div>
           </div>
 
-          {/* Center: Desktop Live Search */}
-          <div className="relative hidden flex-1 max-w-xl md:block">
+          {/* Full-Width White Rounded Search Bar */}
+          <div className="relative mt-2.5">
             <form onSubmit={handleSubmit} className="relative">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]" />
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#00796B]" />
               <input
                 ref={inputRef}
                 type="text"
@@ -135,8 +194,8 @@ export function Header() {
                 onFocus={() => setIsFocused(true)}
                 onBlur={() => setTimeout(() => setIsFocused(false), 180)}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={`Search groceries, electronics, books on ${appConfig.appName}...`}
-                className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F4F6F8] pl-10 pr-9 text-sm text-[#111827] placeholder-[#6B7280] transition focus:border-[#0C831F] focus:bg-white focus:outline-none"
+                placeholder='Search "Groceries, Books, Earbuds..."'
+                className="h-11 w-full rounded-xl bg-white pl-10 pr-10 text-sm font-medium text-[#111827] placeholder-[#6B7280] shadow-xs focus:outline-none focus:ring-2 focus:ring-[#00B14F]"
               />
               {query && (
                 <button
@@ -149,143 +208,58 @@ export function Header() {
               )}
             </form>
 
-            {/* Instant Search Dropdown */}
-            {isFocused && (
-              <div className="absolute left-0 right-0 top-12 z-50 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-xl">
-                {query.trim() ? (
-                  suggestions.length > 0 ? (
-                    <div className="divide-y divide-[#F4F6F8]">
-                      {suggestions.map((p) => (
-                        <Link
-                          key={p.id}
-                          href={`/product/${p.slug}`}
-                          onClick={() => {
-                            recordSearch(p.title);
-                            setIsFocused(false);
-                          }}
-                          className="flex items-center gap-3 px-4 py-2.5 transition hover:bg-[#F4F6F8]"
-                        >
-                          <img
-                            src={p.images[0]}
-                            alt={p.title}
-                            className="h-10 w-10 rounded-lg border border-[#E5E7EB] object-cover"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-semibold text-[#111827]">
-                              {p.title}
-                            </p>
-                            <p className="text-xs text-[#6B7280]">
-                              {p.brand} • {p.subcategory}
-                            </p>
-                          </div>
-                          <span className="text-sm font-bold text-[#0C831F]">
-                            {formatPrice(p.variants[0]?.price ?? 0)}
-                          </span>
-                        </Link>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={handleSubmit}
-                        className="w-full bg-[#F4F6F8] px-4 py-2.5 text-left text-xs font-semibold text-[#2874F0] hover:underline"
-                      >
-                        See all results for &ldquo;{query}&rdquo; →
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="p-4 text-center text-sm text-[#6B7280]">
-                      No matching products found. Try another keyword.
-                    </div>
-                  )
-                ) : (
-                  <div className="p-4 space-y-3">
-                    {customer.recentSearches.length > 0 && (
-                      <div>
-                        <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
-                          Recent Searches
-                        </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {customer.recentSearches.map((term) => (
-                            <Link
-                              key={term}
-                              href={`/search?q=${encodeURIComponent(term)}`}
-                              className="rounded-full border border-[#E5E7EB] bg-[#F4F6F8] px-3 py-1 text-xs font-medium text-[#111827] hover:border-[#0C831F]"
-                            >
-                              {term}
-                            </Link>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    <div>
-                      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
-                        Quick Categories
+            {isFocused && suggestions.length > 0 && (
+              <div className="absolute left-0 right-0 top-12 z-50 overflow-hidden rounded-2xl border border-[#F3F4F6] bg-white text-[#111827] shadow-xl">
+                {suggestions.map((p) => (
+                  <Link
+                    key={p.id}
+                    href={`/product/${p.slug}`}
+                    onClick={() => recordSearch(p.title)}
+                    className="flex items-center gap-3 border-b border-[#F3F4F6] px-4 py-2.5 last:border-b-0 hover:bg-[#F7F8FA]"
+                  >
+                    <img
+                      src={p.images[0]}
+                      alt={p.title}
+                      className="h-9 w-9 rounded-lg object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-[#111827]">
+                        {p.title}
                       </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {categories.slice(0, 6).map((cat) => (
-                          <Link
-                            key={cat.id}
-                            href={`/categories?cat=${cat.slug}`}
-                            className="rounded-full bg-[#ECFDF5] px-3 py-1 text-xs font-semibold text-[#0C831F] hover:bg-[#D1FAE5]"
-                          >
-                            {cat.icon} {cat.shortName}
-                          </Link>
-                        ))}
-                      </div>
+                      <p className="text-xs text-[#6B7280]">
+                        {p.brand} • {p.subcategory}
+                      </p>
                     </div>
-                  </div>
-                )}
+                    <span className="text-sm font-bold text-[#00B14F]">
+                      {formatPrice(p.variants[0]?.price ?? 0)}
+                    </span>
+                  </Link>
+                ))}
               </div>
             )}
           </div>
 
-          {/* Right: Seller Hub, Account, Cart */}
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <Link
-              href="/seller"
-              className="hidden lg:flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-3 py-2 text-xs font-semibold text-[#111827] transition hover:bg-[#F4F6F8]"
-            >
-              <Store className="h-4 w-4 text-[#0C831F]" />
-              Sell
-            </Link>
-
-            <Link
-              href="/account"
-              className="hidden sm:flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-[#111827] transition hover:bg-[#F4F6F8]"
-            >
-              <User className="h-4 w-4 text-[#6B7280]" />
-              <span>{customer.isLoggedIn ? customer.name.split(" ")[0] : "Account"}</span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => setCartOpen(true)}
-              aria-label="Open Cart"
-              className="flex items-center gap-2 rounded-xl bg-[#0C831F] px-3.5 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-[#096A19] active:scale-[0.98]"
-            >
-              <ShoppingCart className="h-4 w-4" />
-              {cartTotals.itemCount > 0 ? (
-                <span>
-                  {cartTotals.itemCount} • {formatPrice(cartTotals.total)}
-                </span>
-              ) : (
-                <span className="hidden sm:inline">My Cart</span>
-              )}
-            </button>
+          {/* 3-Item Compact White Trust Strip */}
+          <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] font-semibold text-white/95 sm:justify-start sm:gap-6">
+            <span className="inline-flex items-center gap-1">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/20">
+                <Check className="h-2.5 w-2.5 text-white" />
+              </span>
+              Loved by Locals
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/20">
+                <Check className="h-2.5 w-2.5 text-white" />
+              </span>
+              Genuine Products
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/20">
+                <Check className="h-2.5 w-2.5 text-white" />
+              </span>
+              Fast Delivery
+            </span>
           </div>
-        </div>
-
-        {/* Mobile Sticky Search Bar */}
-        <div className="pb-2.5 md:hidden">
-          <form onSubmit={handleSubmit} className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={`Search "${appConfig.appName}" for milk, earbuds, books...`}
-              className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F4F6F8] pl-9 pr-4 text-sm text-[#111827] placeholder-[#6B7280] focus:border-[#0C831F] focus:bg-white focus:outline-none"
-            />
-          </form>
         </div>
       </div>
     </header>

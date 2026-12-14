@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
-import { BadgeCheck, Clock, Heart, Minus, Plus, Star } from "lucide-react";
+import { BadgeCheck, Heart, Minus, Plus, Sparkles } from "lucide-react";
 import { appConfig, formatPrice } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
 import { getSellerSlug } from "@/lib/shopWindows";
@@ -13,6 +13,12 @@ interface ProductCardProps {
   compact?: boolean;
 }
 
+const PASTEL_PILLS = [
+  "bg-[#FFF3E0] text-[#B45309]",
+  "bg-[#FCE4EC] text-[#BE185D]",
+  "bg-[#E0F7FA] text-[#00796B]",
+];
+
 export function ProductCard({ product, compact = false }: ProductCardProps) {
   const {
     cart,
@@ -21,9 +27,9 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
     customer,
     toggleWishlist,
     getSellerById,
+    sellers,
   } = useStore();
   const seller = getSellerById(product.sellerId);
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
   const primaryVariant = product.variants[0];
   if (!primaryVariant) return null;
 
@@ -32,36 +38,32 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
   );
   const qty = cartItem?.quantity ?? 0;
 
+  const savings = Math.max(0, primaryVariant.mrp - primaryVariant.price);
   const discountPct =
     primaryVariant.mrp > primaryVariant.price
-      ? Math.round(
-          ((primaryVariant.mrp - primaryVariant.price) / primaryVariant.mrp) * 100
-        )
+      ? Math.round((savings / primaryVariant.mrp) * 100)
       : 0;
 
   const isWishlisted = customer.wishlist.includes(product.id);
   const outOfStock = primaryVariant.stock <= 0;
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width - 0.5;
-    const y = (e.clientY - rect.top) / rect.height - 0.5;
-    setTilt({ rx: -y * 7, ry: x * 7 });
-  };
+  const tagPills = [
+    primaryVariant.label,
+    product.tags.includes("best-seller")
+      ? "Bestseller"
+      : product.quickDelivery
+        ? "Fast"
+        : "Fresh",
+  ].slice(0, 2);
 
   return (
     <div
-      onMouseMove={handleMouseMove}
-      onMouseLeave={() => setTilt({ rx: 0, ry: 0 })}
-      style={{
-        transform: `perspective(1000px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-      }}
-      className={`tilt-3d group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white transition hover:shadow-lg ${
+      className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#F3F4F6] bg-white shadow-xs transition hover:shadow-md ${
         compact ? "w-40 shrink-0 sm:w-48" : "w-full"
       }`}
     >
-      {/* Top Badges & Wishlist */}
-      <div className="relative aspect-square w-full overflow-hidden bg-[#F8F9FA]">
+      {/* Product Image + Floating Badges + Bottom-Right Green Quick-Add */}
+      <div className="relative aspect-square w-full overflow-hidden rounded-t-2xl bg-[#F7F8FA]">
         <Link href={`/product/${product.slug}`} className="block h-full w-full">
           <img
             src={product.images[0]}
@@ -73,12 +75,18 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
           />
         </Link>
 
-        {discountPct > 0 && (
-          <span className="absolute left-2 top-2 rounded-md bg-[#2874F0] px-1.5 py-0.5 text-[10px] font-extrabold text-white shadow-xs">
-            {discountPct}% OFF
+        {/* Top-left Pink/Purple New or Discount Badge */}
+        {discountPct > 0 ? (
+          <span className="absolute left-2 top-2 rounded-full bg-gradient-to-r from-[#EC4899] to-[#8B5CF6] px-2 py-0.5 text-[10px] font-extrabold text-white shadow-xs">
+            ✦ {discountPct}% OFF
+          </span>
+        ) : (
+          <span className="absolute left-2 top-2 rounded-full bg-gradient-to-r from-[#EC4899] to-[#8B5CF6] px-2 py-0.5 text-[10px] font-extrabold text-white shadow-xs">
+            ✦ New
           </span>
         )}
 
+        {/* Top-right Wishlist */}
         <button
           type="button"
           onClick={(e) => {
@@ -86,7 +94,7 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
             toggleWishlist(product.id);
           }}
           aria-label="Toggle Wishlist"
-          className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[#6B7280] shadow-xs transition hover:scale-110"
+          className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[#6B7280] shadow-xs transition hover:scale-105"
         >
           <Heart
             className={`h-3.5 w-3.5 ${
@@ -95,52 +103,92 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
           />
         </button>
 
-        {product.quickDelivery && (
-          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-md bg-white/95 px-1.5 py-0.5 text-[10px] font-bold text-[#0C831F] shadow-xs">
-            <Clock className="h-2.5 w-2.5" />
-            15 MINS
-          </span>
-        )}
+        {/* Bottom-left Dot Badge */}
+        <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-md bg-white/95 px-1.5 py-0.5 text-[9px] font-bold text-[#111827] shadow-xs">
+          <span className="h-2 w-2 rounded-full bg-[#00B14F]" />
+          {product.quickDelivery ? "15m" : "Verified"}
+        </span>
+
+        {/* Bottom-right Solid Bright-Green "+" Quick-Add or Stepper */}
+        <div className="absolute bottom-2 right-2">
+          {outOfStock ? (
+            <span className="rounded-lg bg-gray-200 px-2 py-1 text-[10px] font-bold text-gray-600">
+              Out
+            </span>
+          ) : qty === 0 ? (
+            <button
+              type="button"
+              aria-label={`Add ${product.title}`}
+              onClick={() => addToCart(product.id, primaryVariant.id, 1)}
+              className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#00B14F] text-white shadow-md shadow-[#00B14F]/30 transition hover:bg-[#009944] active:scale-95"
+            >
+              <Plus className="h-4 w-4 stroke-[2.75]" />
+            </button>
+          ) : (
+            <div className="flex h-8 items-center rounded-xl bg-[#00B14F] px-1 text-white shadow-md shadow-[#00B14F]/30">
+              <button
+                type="button"
+                aria-label="Decrease quantity"
+                onClick={() =>
+                  updateCartQty(product.id, primaryVariant.id, qty - 1)
+                }
+                className="flex h-6 w-6 items-center justify-center rounded-lg hover:bg-black/10"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <span className="min-w-[18px] text-center text-xs font-extrabold">
+                {qty}
+              </span>
+              <button
+                type="button"
+                aria-label="Increase quantity"
+                onClick={() =>
+                  updateCartQty(product.id, primaryVariant.id, qty + 1)
+                }
+                className="flex h-6 w-6 items-center justify-center rounded-lg hover:bg-black/10"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Content */}
+      {/* Card Body */}
       <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-3">
         <div>
-          <div className="mb-1 flex items-center justify-between gap-1">
-            <span className="truncate rounded bg-[#F4F6F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#6B7280]">
-              {primaryVariant.label}
-            </span>
-            <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#111827]">
-              <Star className="h-3 w-3 fill-[#FF9900] text-[#FF9900]" />
-              {product.rating.toFixed(1)}
-            </span>
+          {/* 1-2 Tiny Pastel Tag Pills */}
+          <div className="mb-1.5 flex flex-wrap items-center gap-1">
+            {tagPills.map((pill, idx) => (
+              <span
+                key={`${pill}-${idx}`}
+                className={`max-w-[95px] truncate rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                  PASTEL_PILLS[idx % PASTEL_PILLS.length]
+                }`}
+              >
+                {pill}
+              </span>
+            ))}
           </div>
 
           <Link
             href={`/product/${product.slug}`}
-            className="line-clamp-2 min-h-[2.25rem] text-xs font-semibold leading-snug text-[#111827] hover:text-[#2874F0] sm:text-sm"
+            className="line-clamp-2 min-h-[2.25rem] text-xs font-bold leading-snug text-[#111827] hover:text-[#00796B] sm:text-sm"
           >
             {product.title}
           </Link>
 
-          <div className="mt-1 flex items-center gap-1.5 text-[10px] font-medium text-[#6B7280]">
+          <div className="mt-1 flex items-center gap-1 text-[10px] font-medium text-[#6B7280]">
             {seller ? (
               <Link
-                href={`/shop/${getSellerSlug(seller)}`}
-                className="inline-flex min-w-0 items-center gap-1.5 hover:text-[#2874F0] hover:underline"
+                href={`/shop/${getSellerSlug(seller, sellers)}`}
+                className="inline-flex min-w-0 items-center gap-1 hover:text-[#1E88E5] hover:underline"
               >
-                {seller.logoUrl && (
-                  <img
-                    src={seller.logoUrl}
-                    alt={seller.storeName}
-                    className="h-3.5 w-3.5 shrink-0 rounded-full border border-[#E5E7EB] object-cover"
-                  />
-                )}
                 <span className="truncate">{seller.storeName}</span>
                 {seller.isOfficialVerified && (
                   <BadgeCheck
                     aria-label="Official Verified Seller"
-                    className="h-3.5 w-3.5 shrink-0 text-[#2874F0]"
+                    className="h-3 w-3 shrink-0 text-[#1E88E5]"
                   />
                 )}
               </Link>
@@ -150,57 +198,22 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
           </div>
         </div>
 
-        {/* Price + Smart ADD / Stepper */}
-        <div className="mt-2.5 flex items-center justify-between gap-1.5">
-          <div className="min-w-0">
-            <div className="text-sm font-extrabold text-[#111827] sm:text-base">
+        {/* Pricing + Green "✦ Save ₹XX" */}
+        <div className="mt-2.5 space-y-0.5">
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-sm font-black text-[#111827] sm:text-base">
               {formatPrice(primaryVariant.price)}
-            </div>
+            </span>
             {primaryVariant.mrp > primaryVariant.price && (
-              <div className="text-[11px] text-[#6B7280] line-through">
+              <span className="text-[11px] text-[#6B7280] line-through">
                 {formatPrice(primaryVariant.mrp)}
-              </div>
+              </span>
             )}
           </div>
-
-          {outOfStock ? (
-            <span className="rounded-lg border border-[#E5E7EB] bg-[#F4F6F8] px-2 py-1.5 text-[10px] font-bold text-[#6B7280]">
-              Sold Out
-            </span>
-          ) : qty === 0 ? (
-            <button
-              type="button"
-              onClick={() => addToCart(product.id, primaryVariant.id, 1)}
-              className="rounded-lg border border-[#0C831F] bg-[#ECFDF5] px-3.5 py-1.5 text-xs font-extrabold text-[#0C831F] transition hover:bg-[#0C831F] hover:text-white active:scale-95"
-            >
-              ADD
-            </button>
-          ) : (
-            <div className="flex items-center rounded-lg bg-[#0C831F] text-white shadow-xs">
-              <button
-                type="button"
-                aria-label="Decrease quantity"
-                onClick={() =>
-                  updateCartQty(product.id, primaryVariant.id, qty - 1)
-                }
-                className="px-2 py-1.5 hover:bg-[#096A19] rounded-l-lg"
-              >
-                <Minus className="h-3.5 w-3.5" />
-              </button>
-              <span className="min-w-5 text-center text-xs font-extrabold">
-                {qty}
-              </span>
-              <button
-                type="button"
-                aria-label="Increase quantity"
-                onClick={() =>
-                  updateCartQty(product.id, primaryVariant.id, qty + 1)
-                }
-                className="px-2 py-1.5 hover:bg-[#096A19] rounded-r-lg"
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </button>
-            </div>
+          {savings > 0 && (
+            <p className="inline-flex items-center gap-0.5 text-[10px] font-extrabold text-[#00B14F]">
+              <Sparkles className="h-2.5 w-2.5" /> Save {formatPrice(savings)}
+            </p>
           )}
         </div>
       </div>
