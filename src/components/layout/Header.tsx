@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Check,
-  Clock,
   Gift,
   Search,
   ShoppingCart,
@@ -67,8 +66,6 @@ export function Header() {
     router.push(`/search?q=${encodeURIComponent(trimmed)}`);
   };
 
-  const etaHeadline = "Fast Dispatch · Pan-India & J&K";
-
   return (
     <header className="no-print sticky top-0 z-40 shadow-sm">
       {platformSettings.announcementEnabled && platformSettings.announcementText && (
@@ -87,30 +84,23 @@ export function Header() {
         }}
       >
         <div className="mx-auto max-w-7xl px-3 pb-3 pt-2.5 sm:px-6">
-          {/* Top Row: Easely Brand + ETA / Pin Location (Left) & Frosted Circular Icons (Right) */}
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0 space-y-1">
-              <Link
-                href="/"
-                className="inline-flex items-center gap-2 focus:outline-none"
-              >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/95 p-0.5 shadow-xs">
-                  <img
-                    src={appConfig.logoUrl}
-                    alt={platformSettings.appName}
-                    className="h-full w-full object-contain"
-                  />
-                </span>
-                <span className="text-lg font-black tracking-tight text-white sm:text-xl">
-                  {platformSettings.appName}
-                </span>
-              </Link>
-
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
-                <Clock className="h-3 w-3 shrink-0 text-white" />
-                <span>{etaHeadline}</span>
-              </div>
-            </div>
+          {/* Top Row: Easely Brand (Left) & Frosted Circular Icons (Right) */}
+          <div className="flex items-center justify-between gap-2">
+            <Link
+              href="/"
+              className="inline-flex min-w-0 items-center gap-2 focus:outline-none"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/95 p-0.5 shadow-xs">
+                <img
+                  src={appConfig.logoUrl}
+                  alt={platformSettings.appName}
+                  className="h-full w-full object-contain"
+                />
+              </span>
+              <span className="truncate text-lg font-black tracking-tight text-white sm:text-xl">
+                {platformSettings.appName}
+              </span>
+            </Link>
 
             <div className="flex shrink-0 items-center gap-2">
               <Link
