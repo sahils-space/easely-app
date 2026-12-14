@@ -76,6 +76,9 @@ export function CustomizationSettingsTab() {
   const [showOfficialStores, setShowOfficialStores] = useState(
     platformSettings.showOfficialStores
   );
+  const [groceriesEnabled, setGroceriesEnabled] = useState(
+    Boolean(platformSettings.groceriesEnabled)
+  );
   const [savedNotice, setSavedNotice] = useState(false);
 
   // Banner creation state
@@ -90,7 +93,7 @@ export function CustomizationSettingsTab() {
     e.preventDefault();
     updatePlatformSettings({
       appName: appName.trim() || "Easely",
-      tagline: tagline.trim() || "10-Min Essentials & Everything Else",
+      tagline: tagline.trim() || "Fast Dispatch & Everything Else",
       supportPhone: supportPhone.trim() || "+91 96226 05714",
       supportWhatsApp: supportWhatsApp.trim() || "919622605714",
       primaryColor: primaryColor || "#0C831F",
@@ -105,6 +108,7 @@ export function CustomizationSettingsTab() {
       minOrderAmount: Math.max(0, Number(minOrderAmount) || 99),
       showFlashDeals,
       showOfficialStores,
+      groceriesEnabled,
     });
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 2500);
@@ -324,6 +328,15 @@ export function CustomizationSettingsTab() {
               className="h-4 w-4 accent-[#0C831F]"
             />
             Show Official Brand Stores Strip on Homepage
+          </label>
+          <label className="inline-flex cursor-pointer items-center gap-2 font-bold text-[#111827]">
+            <input
+              type="checkbox"
+              checked={groceriesEnabled}
+              onChange={(e) => setGroceriesEnabled(e.target.checked)}
+              className="h-4 w-4 accent-[#0C831F]"
+            />
+            Enable Groceries Category on Storefront
           </label>
         </div>
       </form>

@@ -19,7 +19,7 @@ type SortOption = "featured" | "price-asc" | "price-desc" | "rating" | "discount
 function CategoriesContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { categories, visibleProducts, userOrders } = useStore();
+  const { categories, visibleProducts, userOrders, platformSettings } = useStore();
 
   const catParam = searchParams.get("cat") ?? "all";
   const initialMaxPrice = Number(searchParams.get("maxPrice") ?? 0);
@@ -213,21 +213,50 @@ function CategoriesContent() {
           >
             All Items
           </button>
-          {categories.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => handleSelectCategory(c.slug)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
-                catParam === c.slug
-                  ? "bg-[#00796B] text-white shadow-xs"
-                  : "border border-[#E5E7EB] bg-white text-[#374151]"
-              }`}
-            >
-              <span>{c.icon}</span>
-              <span>{c.shortName}</span>
-            </button>
-          ))}
+          {(() => {
+            const gCount = visibleProducts.filter(
+              (p) => p.categorySlug === "groceries"
+            ).length;
+            const gSoon = !platformSettings.groceriesEnabled && gCount === 0;
+            const ordered = gSoon
+              ? [
+                  ...categories.filter((c) => c.slug !== "groceries"),
+                  ...categories.filter((c) => c.slug === "groceries"),
+                ]
+              : categories;
+            return ordered.map((c) => {
+              if (c.slug === "groceries" && gSoon) {
+                return (
+                  <span
+                    key={c.id}
+                    aria-disabled="true"
+                    className="inline-flex shrink-0 cursor-not-allowed items-center gap-1.5 rounded-full border border-[#F3F4F6] bg-white/80 px-3.5 py-1.5 text-xs font-bold text-[#9CA3AF]"
+                  >
+                    <span>{c.icon}</span>
+                    <span>{c.shortName}</span>
+                    <span className="rounded-full bg-[#FFF3E0] px-1.5 py-0.5 text-[9px] font-extrabold text-[#B45309]">
+                      Coming Soon
+                    </span>
+                  </span>
+                );
+              }
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => handleSelectCategory(c.slug)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
+                    catParam === c.slug
+                      ? "bg-[#00796B] text-white shadow-xs"
+                      : "border border-[#E5E7EB] bg-white text-[#374151]"
+                  }`}
+                >
+                  <span>{c.icon}</span>
+                  <span>{c.shortName}</span>
+                </button>
+              );
+            });
+          })()}
         </div>
 
         {/* Subcategory Pills */}

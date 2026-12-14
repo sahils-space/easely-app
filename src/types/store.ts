@@ -319,6 +319,7 @@ export interface PlatformSettings {
   minOrderAmount: number;
   showFlashDeals: boolean;
   showOfficialStores: boolean;
+  groceriesEnabled?: boolean;
 }
 
 export interface StoreSnapshot {

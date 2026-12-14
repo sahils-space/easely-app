@@ -74,13 +74,13 @@ export default function HomePage() {
         >
           <div className="min-w-0">
             <span className="inline-block rounded-full bg-[#1E88E5] px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white">
-              15-Min Mart
+              Fast Dispatch
             </span>
             <h2 className="mt-1 truncate text-sm font-black text-[#111827] sm:text-base">
               {platformSettings.appName} Mart
             </h2>
             <p className="truncate text-[11px] font-medium text-[#4B5563]">
-              Groceries, Books &amp; Daily
+              Books, Electronics &amp; Daily
             </p>
           </div>
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white text-[#1E88E5] shadow-xs group-hover:scale-105 transition">

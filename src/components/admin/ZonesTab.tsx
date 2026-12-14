@@ -27,7 +27,7 @@ export function ZonesTab() {
       district: district.trim(),
       state: state.trim() || "India",
       deliveryType,
-      etaText: etaText.trim() || (deliveryType === "quick" ? "15 mins" : "1–2 Day Delivery"),
+      etaText: etaText.trim() || "Fast Dispatch Available",
       deliveryFee: Number(deliveryFee) || 0,
       freeAbove: Number(freeAbove) || 299,
       codEnabled: true,
@@ -77,7 +77,7 @@ export function ZonesTab() {
         </select>
         <input
           type="text"
-          placeholder="ETA Text (e.g. 15 mins)"
+          placeholder="ETA Text (e.g. Fast Dispatch Available)"
           value={etaText}
           onChange={(e) => setEtaText(e.target.value)}
           className="h-10 rounded-xl border border-[#E5E7EB] px-3 font-medium"

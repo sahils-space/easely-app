@@ -71,8 +71,7 @@ export function Header() {
     router.push(`/search?q=${encodeURIComponent(trimmed)}`);
   };
 
-  const etaHeadline =
-    selectedZone.deliveryType === "quick" ? "15 Minutes" : "30 Minutes";
+  const etaHeadline = "Fast Dispatch";
 
   return (
     <header className="no-print sticky top-0 z-40 shadow-sm">
@@ -207,7 +206,7 @@ export function Header() {
                 onFocus={() => setIsFocused(true)}
                 onBlur={() => setTimeout(() => setIsFocused(false), 180)}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder='Search "Groceries, Books, Earbuds..."'
+                placeholder="Search books, electronics, essentials on Easely..."
                 className="h-11 w-full rounded-xl bg-white pl-10 pr-10 text-sm font-medium text-[#111827] placeholder-[#6B7280] shadow-xs focus:outline-none focus:ring-2 focus:ring-[#00B14F]"
               />
               {query && (

@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     default: `${appConfig.appName} — ${appConfig.tagline}`,
     template: `%s | ${appConfig.appName}`,
   },
-  description: `${appConfig.appName}: ${appConfig.tagline}. Shop groceries in 15 minutes and explore electronics, fashion, books, home & more.`,
+  description: `${appConfig.appName}: ${appConfig.tagline}. Fast dispatch across books, electronics, fashion, home & essentials.`,
   manifest: "/manifest.webmanifest",
 };
 

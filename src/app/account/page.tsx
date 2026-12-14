@@ -376,8 +376,8 @@ export default function AccountPage() {
                   Quick Help &amp; FAQs
                 </p>
                 <p className="text-[#6B7280]">
-                  • <strong>Delivery Time:</strong> 15–30 minutes in quick zones;
-                  same-day/next-day across Kashmir.
+                  • <strong>Dispatch &amp; Delivery:</strong> Fast dispatch
+                  across Kashmir &amp; pan-India.
                 </p>
                 <p className="text-[#6B7280]">
                   • <strong>Payments:</strong> Cash on Delivery (COD), UPI, Cards

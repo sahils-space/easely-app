@@ -42,7 +42,7 @@ export interface AppConfig {
 export const appConfig: AppConfig = {
   appName: "Easely",
   shortName: "Easely",
-  tagline: "10-Min Essentials & Everything Else",
+  tagline: "Fast Dispatch & Everything Else",
   logoUrl: "/icons/brand-mark.svg",
   supportPhone: "+91 96226 05714",
   supportWhatsApp: "919622605714",

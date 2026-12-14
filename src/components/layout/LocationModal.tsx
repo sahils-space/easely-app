@@ -267,7 +267,7 @@ export function LocationModal() {
                             )}
                           </div>
                           <p className="mt-0.5 text-xs text-[#6B7280]">
-                            {zone.district}, {zone.state} • {zone.pincode} ({zone.etaText})
+                            {zone.district}, {zone.state} • {zone.pincode} (Fast Dispatch Available)
                           </p>
                         </div>
                       </div>

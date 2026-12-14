@@ -27,6 +27,7 @@ export function MobileBottomNav() {
     visibleProducts,
     userOrders,
     applyCoupon,
+    platformSettings,
   } = useStore();
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -163,29 +164,60 @@ export function MobileBottomNav() {
 
             <div className="max-h-[62vh] space-y-4 overflow-y-auto pr-1">
               <div className="grid grid-cols-2 gap-2.5">
-                {categories.map((cat) => {
-                  const count = visibleProducts.filter(
-                    (p) => p.categorySlug === cat.slug
+                {(() => {
+                  const gCount = visibleProducts.filter(
+                    (p) => p.categorySlug === "groceries"
                   ).length;
-                  return (
-                    <Link
-                      key={cat.id}
-                      href={`/categories?cat=${cat.slug}`}
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2.5 rounded-2xl border border-[#F3F4F6] bg-[#F7F8FA] p-3 transition hover:border-[#00B14F] hover:bg-[#E6F9EE]/40"
-                    >
-                      <span className="text-2xl">{cat.icon}</span>
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-extrabold text-[#111827]">
-                          {cat.shortName}
-                        </p>
-                        <p className="text-[11px] text-[#6B7280]">
-                          {count} items
-                        </p>
-                      </div>
-                    </Link>
-                  );
-                })}
+                  const gSoon = !platformSettings.groceriesEnabled && gCount === 0;
+                  const ordered = gSoon
+                    ? [
+                        ...categories.filter((c) => c.slug !== "groceries"),
+                        ...categories.filter((c) => c.slug === "groceries"),
+                      ]
+                    : categories;
+                  return ordered.map((cat) => {
+                    const count = visibleProducts.filter(
+                      (p) => p.categorySlug === cat.slug
+                    ).length;
+                    if (cat.slug === "groceries" && gSoon) {
+                      return (
+                        <div
+                          key={cat.id}
+                          aria-disabled="true"
+                          className="flex cursor-not-allowed items-center gap-2.5 rounded-2xl border border-[#F3F4F6] bg-[#F7F8FA] p-3 opacity-70"
+                        >
+                          <span className="text-2xl">{cat.icon}</span>
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-extrabold text-[#6B7280]">
+                              {cat.shortName}
+                            </p>
+                            <span className="inline-block rounded-full bg-[#FFF3E0] px-1.5 py-0.5 text-[9px] font-extrabold text-[#B45309]">
+                              Coming Soon
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    }
+                    return (
+                      <Link
+                        key={cat.id}
+                        href={`/categories?cat=${cat.slug}`}
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2.5 rounded-2xl border border-[#F3F4F6] bg-[#F7F8FA] p-3 transition hover:border-[#00B14F] hover:bg-[#E6F9EE]/40"
+                      >
+                        <span className="text-2xl">{cat.icon}</span>
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-extrabold text-[#111827]">
+                            {cat.shortName}
+                          </p>
+                          <p className="text-[11px] text-[#6B7280]">
+                            {count} items
+                          </p>
+                        </div>
+                      </Link>
+                    );
+                  });
+                })()}
               </div>
 
               {officialStores.length > 0 && (

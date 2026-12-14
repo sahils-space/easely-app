@@ -454,8 +454,8 @@ export default function CheckoutPage() {
               </span>
               <div>
                 <p className="flex items-center gap-1 text-xs font-extrabold text-[#111827]">
-                  <Zap className="h-3.5 w-3.5 text-[#00B14F]" /> Estimated
-                  delivery in 15–30 Minutes
+                  <Zap className="h-3.5 w-3.5 text-[#00B14F]" /> Fast Dispatch ·
+                  Quick Order Processing
                 </p>
                 <p className="text-[11px] text-[#6B7280]">
                   {cartTotals.itemCount} item{cartTotals.itemCount === 1 ? "" : "s"} in

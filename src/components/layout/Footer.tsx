@@ -19,8 +19,8 @@ export function Footer() {
               <Zap className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-bold text-[#111827]">15-Min Quick Delivery</p>
-              <p className="text-xs text-[#6B7280]">On daily essentials & groceries</p>
+              <p className="text-sm font-bold text-[#111827]">Fast Dispatch</p>
+              <p className="text-xs text-[#6B7280]">Quick order processing across Kashmir</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
