@@ -95,7 +95,20 @@ export function SellerSettingsTab({ seller }: { seller: Seller }) {
   const [cpnType, setCpnType] = useState<"flat" | "percent">("flat");
   const [cpnVal, setCpnVal] = useState("50");
   const [cpnMin, setCpnMin] = useState("499");
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  const handleTogglePauseGlobal = () => {
+    const nextPaused = !isPaused;
+    setIsPaused(nextPaused);
+    updateSellerProfile(seller.id, {
+      isPaused: nextPaused,
+      pauseMessage: pauseMessage.trim(),
+    });
+    setSavedNotice(
+      nextPaused ? "Store Paused Globally" : "Store Live Globally"
+    );
+    setTimeout(() => setSavedNotice(null), 3500);
+  };
 
   const togglePinnedProduct = (productId: string) => {
     setPinnedProductIds((prev) =>
@@ -202,8 +215,10 @@ export function SellerSettingsTab({ seller }: { seller: Seller }) {
       }).catch(() => undefined);
     }
 
-    setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 3000);
+    setSavedNotice(
+      isPaused ? "Store Paused Globally" : "Store Live Globally"
+    );
+    setTimeout(() => setSavedNotice(null), 3500);
   };
 
   return (
@@ -420,7 +435,7 @@ export function SellerSettingsTab({ seller }: { seller: Seller }) {
               </div>
               <button
                 type="button"
-                onClick={() => setIsPaused((v) => !v)}
+                onClick={handleTogglePauseGlobal}
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
                   isPaused
                     ? "bg-amber-600 text-white"
@@ -429,11 +444,11 @@ export function SellerSettingsTab({ seller }: { seller: Seller }) {
               >
                 {isPaused ? (
                   <>
-                    <PauseCircle className="h-4 w-4" /> Store Paused
+                    <PauseCircle className="h-4 w-4" /> Store Paused (Resume)
                   </>
                 ) : (
                   <>
-                    <PlayCircle className="h-4 w-4" /> Store Live
+                    <PlayCircle className="h-4 w-4" /> Store Live (Pause)
                   </>
                 )}
               </button>
@@ -786,8 +801,7 @@ export function SellerSettingsTab({ seller }: { seller: Seller }) {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5E7EB] bg-white p-4">
         {savedNotice ? (
           <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0C831F]">
-            <CheckCircle2 className="h-4 w-4" /> Store settings &amp; branding saved
-            live!
+            <CheckCircle2 className="h-4 w-4" /> {savedNotice}
           </span>
         ) : (
           <span className="text-xs text-[#6B7280]">

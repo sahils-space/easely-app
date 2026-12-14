@@ -45,7 +45,8 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
       : 0;
 
   const isWishlisted = customer.wishlist.includes(product.id);
-  const outOfStock = primaryVariant.stock <= 0;
+  const storePaused = Boolean(seller && (seller.isPaused || seller.status !== "active"));
+  const outOfStock = primaryVariant.stock <= 0 || storePaused;
 
   const tagPills = [
     primaryVariant.label,
@@ -113,7 +114,7 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
         <div className="absolute bottom-2 right-2">
           {outOfStock ? (
             <span className="rounded-lg bg-gray-200 px-2 py-1 text-[10px] font-bold text-gray-600">
-              Out
+              {storePaused ? "Store Paused" : "Out"}
             </span>
           ) : qty === 0 ? (
             <button

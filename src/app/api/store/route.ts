@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { StoreSnapshot } from "@/types/store";
 import { isOwnerRequest } from "@/lib/adminSession";
+import { encodeSellerWarnings, mapDbSellerToClient } from "@/lib/sellerPrefsCodec";
+
+export const dynamic = "force-dynamic";
 
 function getSupabaseEnv() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -82,32 +85,9 @@ export async function GET() {
           isActive: Boolean(p.is_active),
           createdAt: String(p.created_at ?? ""),
         })),
-        sellers: (sellers as Array<Record<string, unknown>>).map((s) => ({
-          id: s.id,
-          storeName: s.store_name,
-          ownerName: s.owner_name,
-          phone: s.phone,
-          email: s.email,
-          district: s.district,
-          pincode: s.pincode,
-          primaryCategory: s.primary_category,
-          status: s.status,
-          isOfficialVerified: Boolean(s.is_official_verified),
-          registrationFeePaid: Boolean(s.registration_fee_paid),
-          registrationFeeAmount: Number(s.registration_fee_amount ?? 500),
-          feePaymentMethod: s.fee_payment_method ?? undefined,
-          feeTransactionRef: s.fee_transaction_ref ?? undefined,
-          feePaidAt: s.fee_paid_at ?? undefined,
-          blockReason: s.block_reason ?? undefined,
-          warnings: s.warnings ?? [],
-          customCommissionPct:
-            s.custom_commission_pct !== null && s.custom_commission_pct !== undefined
-              ? Number(s.custom_commission_pct)
-              : undefined,
-          rating: Number(s.rating ?? 4.5),
-          fulfillmentRate: Number(s.fulfillment_rate ?? 100),
-          joinedAt: String(s.joined_at ?? ""),
-        })),
+        sellers: (sellers as Array<Record<string, unknown>>).map((s) =>
+          mapDbSellerToClient(s)
+        ),
         orders: (orders as Array<Record<string, unknown>>).map((o) => {
           const cid = String(o.customer_id ?? "");
           const addr = (o.address ?? {}) as Record<string, unknown>;
@@ -232,7 +212,7 @@ export async function POST(req: NextRequest) {
           fee_transaction_ref: s.feeTransactionRef ?? null,
           fee_paid_at: s.feePaidAt ?? null,
           block_reason: s.blockReason ?? null,
-          warnings: s.warnings,
+          warnings: encodeSellerWarnings(s.warnings, s),
           custom_commission_pct: s.customCommissionPct ?? null,
           rating: s.rating,
           fulfillment_rate: s.fulfillmentRate,

@@ -140,11 +140,14 @@ export default function SellerBrandShopPage() {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F3F4F6] text-[#6B7280]">
             <Store className="h-7 w-7" />
           </div>
-          <h1 className="text-xl font-extrabold text-[#111827]">Store Unavailable</h1>
+          <h1 className="text-xl font-extrabold text-[#111827]">
+            {seller?.isPaused ? "Store Temporarily Paused" : "Store Unavailable"}
+          </h1>
           <p className="text-sm text-[#6B7280]">
-            {seller?.isPaused && seller.pauseMessage
-              ? seller.pauseMessage
-              : "This seller store is currently paused or unavailable. Browse other verified stores and categories on Easely."}
+            {seller?.isPaused
+              ? seller.pauseMessage ||
+                `${seller.storeName} is temporarily paused by the seller. Please check back shortly.`
+              : "This seller store is currently unavailable. Browse other verified stores and categories on Easely."}
           </p>
           <div className="pt-2">
             <Link

@@ -230,7 +230,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setIsHydrated(true);
 
       // Hydrate from Supabase cloud DB if tables are ready
-      fetch("/api/store")
+      fetch("/api/store", { cache: "no-store" })
         .then((r) => r.json())
         .then((res) => {
           if (res?.tablesReady && res?.data) {
@@ -253,30 +253,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                       bannerUrl: p.bannerUrl ?? s.bannerUrl,
                       bio: p.bio ?? s.bio,
                       pickupAddress: p.pickupAddress ?? s.pickupAddress,
-                      isPaused: p.isPaused ?? s.isPaused,
-                      dispatchTime: p.dispatchTime ?? s.dispatchTime,
-                      upiId: p.upiId ?? s.upiId,
-                      bankAccount: p.bankAccount ?? s.bankAccount,
-                      ifscCode: p.ifscCode ?? s.ifscCode,
+                      isPaused: s.isPaused ?? p.isPaused ?? false,
+                      dispatchTime: s.dispatchTime ?? p.dispatchTime,
+                      upiId: s.upiId ?? p.upiId,
+                      bankAccount: s.bankAccount ?? p.bankAccount,
+                      ifscCode: s.ifscCode ?? p.ifscCode,
                       orderNotificationEmail:
-                        p.orderNotificationEmail ?? s.orderNotificationEmail,
-                      payoutDetails: p.payoutDetails ?? s.payoutDetails,
-                      customShippingFee: p.customShippingFee ?? s.customShippingFee,
-                      pinnedToHomepage: p.pinnedToHomepage ?? s.pinnedToHomepage,
-                      adminNotes: p.adminNotes ?? s.adminNotes,
-                      shopAccentColor: p.shopAccentColor ?? s.shopAccentColor,
-                      pinnedProductIds: p.pinnedProductIds ?? s.pinnedProductIds,
-                      shopAnnouncement: p.shopAnnouncement ?? s.shopAnnouncement,
+                        s.orderNotificationEmail ?? p.orderNotificationEmail,
+                      payoutDetails: s.payoutDetails ?? p.payoutDetails,
+                      customShippingFee: s.customShippingFee ?? p.customShippingFee,
+                      pinnedToHomepage: s.pinnedToHomepage ?? p.pinnedToHomepage,
+                      adminNotes: s.adminNotes ?? p.adminNotes,
+                      shopAccentColor: s.shopAccentColor ?? p.shopAccentColor,
+                      pinnedProductIds: s.pinnedProductIds ?? p.pinnedProductIds,
+                      shopAnnouncement: s.shopAnnouncement ?? p.shopAnnouncement,
                       shopAnnouncementEnabled:
-                        p.shopAnnouncementEnabled ?? s.shopAnnouncementEnabled,
+                        s.shopAnnouncementEnabled ?? p.shopAnnouncementEnabled,
                       dispatchCutoffTime:
-                        p.dispatchCutoffTime ?? s.dispatchCutoffTime,
-                      pauseMessage: p.pauseMessage ?? s.pauseMessage,
+                        s.dispatchCutoffTime ?? p.dispatchCutoffTime,
+                      pauseMessage: s.pauseMessage ?? p.pauseMessage,
                       defaultReturnPolicy:
-                        p.defaultReturnPolicy ?? s.defaultReturnPolicy,
-                      gstin: p.gstin ?? s.gstin,
+                        s.defaultReturnPolicy ?? p.defaultReturnPolicy,
+                      gstin: s.gstin ?? p.gstin,
                       invoiceThankYouNote:
-                        p.invoiceThankYouNote ?? s.invoiceThankYouNote,
+                        s.invoiceThankYouNote ?? p.invoiceThankYouNote,
                     };
                   }),
                   orders: res.data.orders ?? prev.orders,
@@ -1314,6 +1314,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           s.id === sellerId ? { ...s, ...patch } : s
         ),
       }));
+      fetch("/api/seller/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sellerId, patch }),
+      }).catch(() => undefined);
     },
     [updateSnapshot]
   );

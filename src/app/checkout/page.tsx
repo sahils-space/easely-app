@@ -34,6 +34,7 @@ export default function CheckoutPage() {
     cart,
     products,
     visibleProducts,
+    sellers,
     cartTotals,
     customer,
     zones,
@@ -96,6 +97,14 @@ export default function CheckoutPage() {
       })
       .filter((x): x is NonNullable<typeof x> => Boolean(x));
   }, [cart, products]);
+
+  const pausedCartItems = useMemo(() => {
+    const sellerMap = new Map(sellers.map((s) => [s.id, s]));
+    return cartLines.filter(({ product }) => {
+      const s = sellerMap.get(product.sellerId);
+      return Boolean(s && (s.isPaused || s.status !== "active"));
+    });
+  }, [cartLines, sellers]);
 
   const crossSellProducts = useMemo(() => {
     const inCartIds = new Set(cart.map((c) => c.productId));
@@ -661,7 +670,14 @@ export default function CheckoutPage() {
             </button>
           </div>
 
-          {paymentMethod === "COD" && (
+          {pausedCartItems.length > 0 && (
+            <div className="rounded-xl bg-red-50 px-3 py-2 text-[11px] font-bold text-red-600">
+              Some items in your cart are from a temporarily paused store. Remove
+              them to place your order.
+            </div>
+          )}
+
+          {paymentMethod === "COD" && pausedCartItems.length === 0 && (
             <div className="rounded-xl bg-[#EAF2FF] px-3 py-2 text-[11px] font-bold text-[#1E88E5]">
               Please keep {formatPrice(cartTotals.total)} ready at delivery. Your
               order will be Cash on Delivery.
@@ -670,7 +686,7 @@ export default function CheckoutPage() {
 
           <button
             type="button"
-            disabled={rzpLoading}
+            disabled={rzpLoading || pausedCartItems.length > 0}
             onClick={() => void handlePlaceOrder()}
             className="flex h-11 w-full items-center justify-center rounded-2xl bg-[#00796B] text-sm font-extrabold text-white shadow-md transition hover:bg-[#00695C] disabled:opacity-60"
           >

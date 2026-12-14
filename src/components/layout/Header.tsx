@@ -15,7 +15,7 @@ import {
   User,
   X,
 } from "lucide-react";
-import { formatPrice } from "@/config/appConfig";
+import { formatPrice, appConfig } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
 
 export function Header() {
@@ -92,31 +92,44 @@ export function Header() {
         }}
       >
         <div className="mx-auto max-w-7xl px-3 pb-3 pt-2.5 sm:px-6">
-          {/* Top Row: ETA + Pin Location (Left) & Frosted Circular Icons (Right) */}
-          <div className="flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => setLocationModalOpen(true)}
-              className="flex min-w-0 flex-col items-start text-left focus:outline-none"
-            >
-              <div className="flex items-center gap-1.5">
-                <Clock className="h-4 w-4 shrink-0 text-white" />
-                <span className="text-base font-black tracking-tight text-white sm:text-lg">
-                  {etaHeadline}
+          {/* Top Row: Easely Brand + ETA / Pin Location (Left) & Frosted Circular Icons (Right) */}
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 space-y-1">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-2 focus:outline-none"
+              >
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/95 p-0.5 shadow-xs">
+                  <img
+                    src={appConfig.logoUrl}
+                    alt={platformSettings.appName}
+                    className="h-full w-full object-contain"
+                  />
                 </span>
-                <span className="hidden rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white sm:inline-block">
+                <span className="text-lg font-black tracking-tight text-white sm:text-xl">
                   {platformSettings.appName}
                 </span>
-              </div>
-              <div className="mt-0.5 flex max-w-[230px] items-center gap-1 text-xs font-medium text-white/90 sm:max-w-sm">
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-[#E0F7FA]" />
-                <span className="truncate">
-                  {selectedZone.town} {selectedZone.pincode} ·{" "}
-                  {selectedZone.district}
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => setLocationModalOpen(true)}
+                className="flex min-w-0 items-center gap-1.5 text-left focus:outline-none"
+              >
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-extrabold text-white">
+                  <Clock className="h-3 w-3 shrink-0 text-white" />
+                  {etaHeadline}
                 </span>
-                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-white/80" />
-              </div>
-            </button>
+                <span className="flex max-w-[195px] items-center gap-0.5 text-xs font-medium text-white/90 sm:max-w-sm">
+                  <MapPin className="h-3 w-3 shrink-0 text-[#E0F7FA]" />
+                  <span className="truncate">
+                    {selectedZone.town} {selectedZone.pincode} ·{" "}
+                    {selectedZone.district}
+                  </span>
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-white/80" />
+                </span>
+              </button>
+            </div>
 
             <div className="flex shrink-0 items-center gap-2">
               <Link
