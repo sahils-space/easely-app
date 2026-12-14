@@ -14,7 +14,7 @@ import {
 import { appConfig } from "@/config/appConfig";
 import { CartItem, PlatformSettings, StoreSnapshot } from "@/types/store";
 
-const STORAGE_KEY = "omnimart_store_v14";
+const STORAGE_KEY = "omnimart_store_v15";
 const CART_KEY = "omnimart_cart_v1";
 const COUPON_KEY = "omnimart_active_coupon_v1";
 const PLATFORM_SETTINGS_KEY = "easely_platform_settings_v1";
@@ -76,7 +76,7 @@ export function getDefaultSnapshot(): StoreSnapshot {
     payoutLedger: SEED_PAYOUT_LEDGER,
     reports: SEED_REPORTS,
     customer: SEED_CUSTOMER,
-    selectedZoneId: SEED_ZONES[0].id,
+    selectedZoneId: SEED_ZONES[0]?.id ?? "zone-default",
     platformSettings: DEFAULT_PLATFORM_SETTINGS,
   };
 }

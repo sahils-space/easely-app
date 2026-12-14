@@ -63,17 +63,13 @@ export default function CheckoutPage() {
   const [houseFlat, setHouseFlat] = useState("");
   const [streetArea, setStreetArea] = useState("");
   const [landmark, setLandmark] = useState("");
-  const [town, setTown] = useState(selectedZone.town);
-  const [district, setDistrict] = useState(selectedZone.district);
-  const [pincode, setPincode] = useState(selectedZone.pincode);
+  const [town, setTown] = useState("");
+  const [district, setDistrict] = useState("");
+  const [pincode, setPincode] = useState("");
   const [addrType, setAddrType] = useState<"Home" | "Work" | "Other">("Home");
   const [addrError, setAddrError] = useState<string | null>(null);
 
-  const [deliverySlot] = useState(
-    selectedZone.deliveryType === "quick"
-      ? `Express ${selectedZone.etaText}`
-      : "Standard Tomorrow (10 AM – 6 PM)"
-  );
+  const [deliverySlot] = useState("Fast Dispatch · Pan-India & J&K");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("COD");
   const [rzpOrder, setRzpOrder] = useState<{ open: boolean; orderId: string } | null>(
     null

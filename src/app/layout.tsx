@@ -7,7 +7,6 @@ import { Header } from "@/components/layout/Header";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { Footer } from "@/components/layout/Footer";
 import { CartDrawer } from "@/components/cart/CartDrawer";
-import { LocationModal } from "@/components/layout/LocationModal";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -40,7 +39,6 @@ export default function RootLayout({
           <Footer />
           <MobileBottomNav />
           <CartDrawer />
-          <LocationModal />
         </StoreProvider>
       </body>
     </html>

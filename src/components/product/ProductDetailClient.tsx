@@ -446,8 +446,7 @@ export function ProductDetailClient({ slug }: { slug: string }) {
               </form>
               <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-[#0C831F]">
                 <Truck className="h-3.5 w-3.5" />
-                {pinStatus ??
-                  `Delivering to ${selectedZone.town} (${selectedZone.pincode}) • ${selectedZone.etaText}`}
+                {pinStatus ?? "Fast Dispatch Available · Pan-India & J&K"}
               </p>
             </div>
 

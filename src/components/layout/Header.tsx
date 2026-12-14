@@ -5,10 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Check,
-  ChevronDown,
   Clock,
   Gift,
-  MapPin,
   Search,
   ShoppingCart,
   Store,
@@ -22,10 +20,8 @@ export function Header() {
   const router = useRouter();
   const pathname = usePathname();
   const {
-    selectedZone,
     cartTotals,
     setCartOpen,
-    setLocationModalOpen,
     visibleProducts,
     customer,
     recordSearch,
@@ -71,7 +67,7 @@ export function Header() {
     router.push(`/search?q=${encodeURIComponent(trimmed)}`);
   };
 
-  const etaHeadline = "Fast Dispatch";
+  const etaHeadline = "Fast Dispatch · Pan-India & J&K";
 
   return (
     <header className="no-print sticky top-0 z-40 shadow-sm">
@@ -110,24 +106,10 @@ export function Header() {
                 </span>
               </Link>
 
-              <button
-                type="button"
-                onClick={() => setLocationModalOpen(true)}
-                className="flex min-w-0 items-center gap-1.5 text-left focus:outline-none"
-              >
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-extrabold text-white">
-                  <Clock className="h-3 w-3 shrink-0 text-white" />
-                  {etaHeadline}
-                </span>
-                <span className="flex max-w-[195px] items-center gap-0.5 text-xs font-medium text-white/90 sm:max-w-sm">
-                  <MapPin className="h-3 w-3 shrink-0 text-[#E0F7FA]" />
-                  <span className="truncate">
-                    {selectedZone.town} {selectedZone.pincode} ·{" "}
-                    {selectedZone.district}
-                  </span>
-                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-white/80" />
-                </span>
-              </button>
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+                <Clock className="h-3 w-3 shrink-0 text-white" />
+                <span>{etaHeadline}</span>
+              </div>
             </div>
 
             <div className="flex shrink-0 items-center gap-2">

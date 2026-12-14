@@ -70,9 +70,7 @@ export function CartDrawer() {
             </h2>
             <p className="flex items-center gap-1 text-xs font-medium text-[#0C831F]">
               <Clock className="h-3.5 w-3.5" />
-              {selectedZone.deliveryType === "quick"
-                ? `Delivering in ${selectedZone.etaText} to ${selectedZone.town}`
-                : `${selectedZone.etaText} to ${selectedZone.town}`}
+              Fast Dispatch · Pan-India &amp; J&amp;K
             </p>
           </div>
           <button

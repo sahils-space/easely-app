@@ -387,10 +387,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [snapshot.sellers, snapshot.commissionConfig, platformSettings.defaultCommissionPercent]
   );
 
-  const selectedZone = useMemo(() => {
+  const selectedZone = useMemo<DeliveryZone>(() => {
     return (
       snapshot.zones.find((z) => z.id === snapshot.selectedZoneId) ??
-      snapshot.zones[0]
+      snapshot.zones[0] ?? {
+        id: "zone-default",
+        pincode: "",
+        town: "Your Area",
+        district: "India",
+        state: "",
+        deliveryType: "quick",
+        etaText: "Fast Dispatch Available",
+        deliveryFee: appConfig.defaultDeliveryFee,
+        freeAbove: appConfig.freeDeliveryThreshold,
+        codEnabled: true,
+        isServiceable: true,
+      }
     );
   }, [snapshot.zones, snapshot.selectedZoneId]);
 

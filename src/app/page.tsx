@@ -23,7 +23,6 @@ export default function HomePage() {
   const {
     visibleProducts,
     sellers,
-    selectedZone,
     isHydrated,
     platformSettings,
     userOrders,
@@ -221,8 +220,8 @@ export default function HomePage() {
           {platformSettings.showFlashDeals && <FlashSaleStrip />}
 
           <ProductRail
-            title={`Trending Near ${selectedZone.town}`}
-            subtitle={`Fastest moving picks in ${selectedZone.district}`}
+            title="Trending Now"
+            subtitle={`Fastest moving picks across ${platformSettings.appName}`}
             href="/categories?sort=featured"
             products={trending}
           />
