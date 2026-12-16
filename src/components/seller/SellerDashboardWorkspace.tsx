@@ -13,6 +13,7 @@ import {
   Search,
   Settings,
   Sparkles,
+  Tag,
   Trash2,
   UploadCloud,
   Wallet,
@@ -24,6 +25,7 @@ import { OrderStatus, Product, Seller } from "@/types/store";
 import { AdvancedProductUploader } from "@/components/seller/AdvancedProductUploader";
 import { BulkCatalogUpload } from "@/components/seller/BulkCatalogUpload";
 import { SellerSettingsTab } from "@/components/seller/SellerSettingsTab";
+import { SellerCouponsTab } from "@/components/seller/SellerCouponsTab";
 
 type SellerTab =
   | "overview"
@@ -32,6 +34,7 @@ type SellerTab =
   | "upload"
   | "orders"
   | "payouts"
+  | "coupons"
   | "settings";
 
 type SellerOrderFilter =
@@ -193,6 +196,7 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
                   label: "Payouts & Performance",
                   icon: Wallet,
                 },
+                { id: "coupons", label: "Coupons & Offers", icon: Tag },
                 { id: "settings", label: "Customize My Shop", icon: Settings },
               ] as const
             ).map((t) => {
@@ -765,6 +769,7 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
             </div>
           )}
 
+          {activeTab === "coupons" && <SellerCouponsTab seller={seller} />}
           {activeTab === "settings" && <SellerSettingsTab seller={seller} />}
         </div>
       </div>

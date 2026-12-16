@@ -13,6 +13,7 @@ import {
   Receipt,
   Sparkles,
   Store,
+  Tag,
   Trash2,
   Wallet,
   X,
@@ -46,6 +47,8 @@ export default function CheckoutPage() {
     clearCart,
     placeOrder,
     selectZoneByPincode,
+    applyCoupon,
+    removeCoupon,
   } = useStore();
 
   const [selectedAddressId, setSelectedAddressId] = useState<string>(
@@ -75,6 +78,59 @@ export default function CheckoutPage() {
     null
   );
   const [rzpLoading, setRzpLoading] = useState(false);
+  const [couponCodeInput, setCouponCodeInput] = useState("");
+  const [couponFeedback, setCouponFeedback] = useState<{
+    ok: boolean;
+    msg: string;
+  } | null>(null);
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
+
+  const handleApplyCouponServer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = couponCodeInput.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (!clean) {
+      setCouponFeedback({ ok: false, msg: "Enter a coupon code." });
+      return;
+    }
+    setValidatingCoupon(true);
+    setCouponFeedback(null);
+    try {
+      const res = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: clean,
+          items: cartLines.map(({ item, product, variant }) => ({
+            sellerId: product.sellerId,
+            categorySlug: product.categorySlug,
+            price: variant.price,
+            quantity: item.quantity,
+          })),
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+      };
+      if (!data.ok) {
+        setCouponFeedback({
+          ok: false,
+          msg: data.message || "Coupon is not valid for this cart.",
+        });
+        return;
+      }
+      const localRes = applyCoupon(clean);
+      setCouponFeedback({
+        ok: localRes.ok,
+        msg: data.message || localRes.message,
+      });
+      if (localRes.ok) setCouponCodeInput("");
+    } catch {
+      setCouponFeedback({ ok: false, msg: "Could not validate coupon." });
+    } finally {
+      setValidatingCoupon(false);
+    }
+  };
 
   const activeAddress: Address | undefined = useMemo(() => {
     return (
@@ -561,6 +617,56 @@ export default function CheckoutPage() {
               + Add more items
             </Link>
           </div>
+        </section>
+
+        {/* Apply Store Coupon (Server Validated) */}
+        <section className="rounded-2xl border border-[#F3F4F6] bg-white p-4 shadow-xs text-xs space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 font-extrabold text-[#111827]">
+              <Tag className="h-4 w-4 text-[#00B14F]" /> Apply Coupon
+            </span>
+            {appliedCoupon && (
+              <button
+                type="button"
+                onClick={() => {
+                  removeCoupon();
+                  setCouponFeedback(null);
+                }}
+                className="font-bold text-red-600 hover:underline"
+              >
+                Remove ({appliedCoupon.code})
+              </button>
+            )}
+          </div>
+          <form onSubmit={handleApplyCouponServer} className="flex gap-2">
+            <input
+              type="text"
+              value={couponCodeInput}
+              onChange={(e) =>
+                setCouponCodeInput(
+                  e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "")
+                )
+              }
+              placeholder="Enter store coupon code"
+              className="h-9 flex-1 rounded-xl border border-[#E5E7EB] bg-[#F7F8FA] px-3 font-extrabold uppercase focus:border-[#00796B] focus:bg-white focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={validatingCoupon}
+              className="h-9 rounded-xl bg-[#00796B] px-4 font-extrabold text-white hover:bg-[#00695C] disabled:opacity-60"
+            >
+              {validatingCoupon ? "Checking..." : "Apply"}
+            </button>
+          </form>
+          {couponFeedback && (
+            <p
+              className={`font-bold ${
+                couponFeedback.ok ? "text-[#00B14F]" : "text-red-600"
+              }`}
+            >
+              {couponFeedback.msg}
+            </p>
+          )}
         </section>
 
         {/* Bill Summary */}

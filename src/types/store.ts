@@ -207,6 +207,7 @@ export interface Coupon {
   categorySlug?: CategorySlug;
   maxUses?: number;
   usedCount?: number;
+  expiresAt?: string;
 }
 
 export interface HeroBanner {

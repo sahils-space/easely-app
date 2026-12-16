@@ -113,36 +113,7 @@ export const SEED_CATEGORIES: Category[] = [
 
 export const SEED_ZONES: DeliveryZone[] = [];
 
-export const SEED_COUPONS: Coupon[] = [
-  {
-    id: "cpn-welcome50",
-    code: "WELCOME50",
-    description: "Flat ₹50 off on orders above ₹249",
-    discountType: "flat",
-    discountValue: 50,
-    minOrder: 249,
-    isActive: true,
-  },
-  {
-    id: "cpn-flash20",
-    code: "FLASH20",
-    description: "20% off up to ₹150 on orders above ₹499",
-    discountType: "percent",
-    discountValue: 20,
-    minOrder: 499,
-    maxDiscount: 150,
-    isActive: true,
-  },
-  {
-    id: "cpn-save100",
-    code: "SAVE100",
-    description: "Flat ₹100 off on orders above ₹999",
-    discountType: "flat",
-    discountValue: 100,
-    minOrder: 999,
-    isActive: true,
-  },
-];
+export const SEED_COUPONS: Coupon[] = [];
 
 export const SEED_BANNERS: HeroBanner[] = [
   {
@@ -168,7 +139,7 @@ export const SEED_BANNERS: HeroBanner[] = [
   {
     id: "bnr-3",
     title: "Everyday Fashion & Study Picks",
-    subtitle: "Use code WELCOME50 for flat ₹50 off your first basket above ₹249.",
+    subtitle: "Explore curated essentials, stationery & electronics at great value.",
     badge: "EXTRA SAVINGS",
     ctaText: "Browse All Deals",
     ctaLink: "/categories",

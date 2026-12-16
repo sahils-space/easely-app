@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { StoreSnapshot } from "@/types/store";
 import { isOwnerRequest } from "@/lib/adminSession";
 import { encodeSellerWarnings, mapDbSellerToClient } from "@/lib/sellerPrefsCodec";
+import { mapDbCouponToClient } from "@/lib/couponCodec";
 
 export const dynamic = "force-dynamic";
 
@@ -37,12 +38,13 @@ export async function GET() {
   }
 
   try {
-    const [prodRes, sellRes, ordRes, payRes, rptRes] = await Promise.all([
+    const [prodRes, sellRes, ordRes, payRes, rptRes, cpnRes] = await Promise.all([
       sbFetch(env.url, env.serviceKey, "products?select=*"),
       sbFetch(env.url, env.serviceKey, "sellers?select=*"),
       sbFetch(env.url, env.serviceKey, "orders?select=*&order=created_at.desc"),
       sbFetch(env.url, env.serviceKey, "payout_ledger?select=*&order=created_at.desc"),
       sbFetch(env.url, env.serviceKey, "product_reports?select=*&order=created_at.desc"),
+      sbFetch(env.url, env.serviceKey, "coupons?select=*"),
     ]);
 
     if (!prodRes.ok || !sellRes.ok) {
@@ -52,12 +54,13 @@ export async function GET() {
       });
     }
 
-    const [products, sellers, orders, payoutLedger, reports] = await Promise.all([
+    const [products, sellers, orders, payoutLedger, reports, coupons] = await Promise.all([
       prodRes.json(),
       sellRes.json(),
       ordRes.ok ? ordRes.json() : [],
       payRes.ok ? payRes.json() : [],
       rptRes.ok ? rptRes.json() : [],
+      cpnRes.ok ? cpnRes.json() : [],
     ]);
 
     return NextResponse.json({
@@ -149,6 +152,9 @@ export async function GET() {
           resolutionNote: r.resolution_note ?? undefined,
           createdAt: String(r.created_at ?? ""),
         })),
+        coupons: (coupons as Array<Record<string, unknown>>).map((c) =>
+          mapDbCouponToClient(c)
+        ),
       },
     });
   } catch {

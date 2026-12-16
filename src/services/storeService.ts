@@ -14,7 +14,7 @@ import {
 import { appConfig } from "@/config/appConfig";
 import { CartItem, PlatformSettings, StoreSnapshot } from "@/types/store";
 
-const STORAGE_KEY = "omnimart_store_v15";
+const STORAGE_KEY = "omnimart_store_v16";
 const CART_KEY = "omnimart_cart_v1";
 const COUPON_KEY = "omnimart_active_coupon_v1";
 const PLATFORM_SETTINGS_KEY = "easely_platform_settings_v1";

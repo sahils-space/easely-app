@@ -256,7 +256,7 @@ export function CartDrawer() {
                       type="text"
                       value={couponInput}
                       onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                      placeholder="Enter code (e.g. WELCOME50)"
+                      placeholder="Enter coupon code"
                       className="h-9 flex-1 rounded-xl border border-[#E5E7EB] px-3 text-xs font-semibold uppercase text-[#111827] focus:border-[#0C831F] focus:outline-none"
                     />
                     <button

@@ -49,7 +49,7 @@ function sortProducts(items: Product[], sort: SortMode): Product[] {
 export default function SellerBrandShopPage() {
   const params = useParams<{ sellerSlug: string }>();
   const sellerSlug = decodeURIComponent(params?.sellerSlug ?? "");
-  const { sellers, visibleProducts, isHydrated } = useStore();
+  const { sellers, visibleProducts, coupons, isHydrated } = useStore();
 
   const [activeWindowId, setActiveWindowId] = useState<string>("all");
   const [activeSubWindowId, setActiveSubWindowId] = useState<string>("");
@@ -169,6 +169,15 @@ export default function SellerBrandShopPage() {
     seller.pinnedProductIds && seller.pinnedProductIds.length > 0
       ? storeProducts.filter((p) => seller.pinnedProductIds!.includes(p.id))
       : [];
+
+  const today = new Date().toISOString().slice(0, 10);
+  const sellerCoupons = coupons.filter(
+    (c) =>
+      c.sellerId === seller.id &&
+      c.isActive &&
+      (!c.expiresAt || c.expiresAt >= today) &&
+      (!c.maxUses || (c.usedCount ?? 0) < c.maxUses)
+  );
 
   return (
     <div className="min-h-screen bg-[#F4F6F8] pb-14">
@@ -360,6 +369,27 @@ export default function SellerBrandShopPage() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6">
+        {sellerCoupons.length > 0 && (
+          <div className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl border border-[#C6F0D8] bg-[#E6F9EE] px-4 py-3 text-xs">
+            <span className="font-extrabold text-[#00796B]">Store Offers:</span>
+            {sellerCoupons.map((c) => (
+              <span
+                key={c.id}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 font-bold text-[#111827] shadow-xs"
+              >
+                <span className="font-mono font-extrabold text-[#00B14F]">
+                  {c.code}
+                </span>
+                <span>
+                  {c.discountType === "flat"
+                    ? `₹${c.discountValue} OFF`
+                    : `${c.discountValue}% OFF`}
+                  {c.minOrder > 0 ? ` (Min ₹${c.minOrder})` : ""}
+                </span>
+              </span>
+            ))}
+          </div>
+        )}
         {pinnedProducts.length > 0 && activeWindow.id === "all" && searchQuery.trim() === "" && (
           <section className="mb-8 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5">
             <div className="mb-4 flex items-center justify-between border-b border-[#F3F4F6] pb-3">

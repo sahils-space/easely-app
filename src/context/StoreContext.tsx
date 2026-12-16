@@ -156,6 +156,7 @@ interface StoreContextValue {
   bulkUpdateOrderStatus: (orderIds: string[], status: OrderStatus) => void;
   upsertZone: (zone: DeliveryZone) => void;
   upsertCoupon: (coupon: Coupon) => void;
+  deleteCoupon: (couponId: string) => void;
   upsertBanner: (banner: HeroBanner) => void;
   setBannersOrder: (banners: HeroBanner[]) => void;
   updatePlatformSettings: (patch: Partial<PlatformSettings>) => void;
@@ -288,6 +289,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                   orders: res.data.orders ?? prev.orders,
                   payoutLedger: res.data.payoutLedger ?? prev.payoutLedger,
                   reports: res.data.reports ?? prev.reports,
+                  coupons: Array.isArray(res.data.coupons)
+                    ? res.data.coupons
+                    : prev.coupons,
                 };
                 saveStoreSnapshot(merged);
                 return merged;
@@ -880,16 +884,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             seller?.customShippingFee !== null
               ? seller.customShippingFee
               : platformSettings.shippingFeePerOrder ?? appConfig.shippingFeePerOrder;
+          const sellerCouponDiscount =
+            appliedCoupon?.sellerId === sellerId ? cartTotals.couponDiscount : 0;
           return {
             id: `PAY-${randomNum}-${idx + 1}`,
             orderId,
             sellerId,
             sellerName: seller?.storeName ?? "Marketplace Seller",
-            grossAmount: sums.gross,
+            grossAmount: Math.max(0, sums.gross - sellerCouponDiscount),
             commissionPct: effectivePct,
             platformCommission: sums.commission,
             deliveryFee: delFee,
-            netSellerPayout: Math.max(0, sums.gross - sums.commission - delFee),
+            netSellerPayout: Math.max(
+              0,
+              sums.gross - sellerCouponDiscount - sums.commission - delFee
+            ),
             status: "Pending",
             createdAt: now,
           };
@@ -1112,8 +1121,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           : [...prev.coupons, coupon];
         return { ...prev, coupons };
       });
+      fetch("/api/seller/coupons", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ coupon }),
+      }).catch(() => undefined);
     },
     [updateSnapshot]
+  );
+
+  const deleteCoupon = useCallback(
+    (couponId: string) => {
+      const target = snapshot.coupons.find((c) => c.id === couponId);
+      if (target && appliedCouponCode?.toUpperCase() === target.code.toUpperCase()) {
+        setAppliedCouponCode(null);
+        saveAppliedCoupon(null);
+      }
+      updateSnapshot((prev) => ({
+        ...prev,
+        coupons: prev.coupons.filter((c) => c.id !== couponId),
+      }));
+      fetch(`/api/seller/coupons?id=${encodeURIComponent(couponId)}`, {
+        method: "DELETE",
+      }).catch(() => undefined);
+    },
+    [snapshot.coupons, appliedCouponCode, updateSnapshot]
   );
 
   const upsertBanner = useCallback(
@@ -1597,6 +1629,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         bulkUpdateOrderStatus,
         upsertZone,
         upsertCoupon,
+        deleteCoupon,
         upsertBanner,
         setBannersOrder,
         updatePlatformSettings,

@@ -42,7 +42,13 @@ export function MobileBottomNav() {
     return null;
   }
 
-  const activeCoupon = coupons.find((c) => c.isActive && !c.sellerId);
+  const today = new Date().toISOString().slice(0, 10);
+  const activeCoupon = coupons.find(
+    (c) =>
+      c.isActive &&
+      (!c.expiresAt || c.expiresAt >= today) &&
+      (!c.maxUses || (c.usedCount ?? 0) < c.maxUses)
+  );
   const officialStores = sellers.filter(
     (s) => s.status === "active" && !s.isPaused && (s.isOfficialVerified || s.pinnedToHomepage)
   );
