@@ -17,7 +17,7 @@ export default function AuthCallbackPage() {
     const run = async () => {
       try {
         const searchParams = new URLSearchParams(window.location.search);
-        const next = searchParams.get("next") || "/account";
+        const next = searchParams.get("next") || "/";
         const hashParams = new URLSearchParams(
           window.location.hash.replace(/^#/, "")
         );
@@ -51,8 +51,14 @@ export default function AuthCallbackPage() {
           },
         });
         const userData = (await userRes.json()) as {
+          id?: string;
           email?: string;
-          user_metadata?: { full_name?: string; name?: string };
+          user_metadata?: {
+            full_name?: string;
+            name?: string;
+            avatar_url?: string;
+            picture?: string;
+          };
         };
 
         if (!userRes.ok || !userData.email) {
@@ -65,8 +71,12 @@ export default function AuthCallbackPage() {
           userData.user_metadata?.full_name ||
           userData.user_metadata?.name ||
           cleanEmail.split("@")[0];
+        const avatarUrl =
+          userData.user_metadata?.avatar_url ||
+          userData.user_metadata?.picture ||
+          undefined;
 
-        loginCustomer(displayName, "", cleanEmail);
+        loginCustomer(displayName, "", cleanEmail, userData.id, avatarUrl);
 
         if (next.startsWith("/seller")) {
           const matchedSeller = sellers.find(

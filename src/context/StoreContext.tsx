@@ -87,7 +87,13 @@ interface StoreContextValue {
   toggleWishlist: (productId: string) => void;
   recordRecentlyViewed: (productId: string) => void;
   recordSearch: (query: string) => void;
-  loginCustomer: (name: string, phone: string, email: string, userId?: string) => void;
+  loginCustomer: (
+    name: string,
+    phone: string,
+    email: string,
+    userId?: string,
+    avatarUrl?: string
+  ) => void;
   logoutCustomer: () => void;
   addAddress: (address: Omit<Address, "id">) => Address;
   placeOrder: (params: {
@@ -661,7 +667,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const loginCustomer = useCallback(
-    (name: string, phone: string, email: string, userId?: string) => {
+    (
+      name: string,
+      phone: string,
+      email: string,
+      userId?: string,
+      avatarUrl?: string
+    ) => {
       const cleanEmail = ordersService.normalizeEmail(email);
       const cleanName = name.trim();
       const cleanPhone = phone.trim();
@@ -694,6 +706,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           name: cleanName || nextVault?.name || cleanEmail.split("@")[0] || "Customer",
           phone: cleanPhone || nextVault?.phone || "",
           email: cleanEmail || nextVault?.email || "",
+          avatarUrl: avatarUrl || snapshot.customer.avatarUrl,
           isLoggedIn: true,
           addresses: nextVault?.addresses ?? [],
           wishlist: nextVault?.wishlist ?? [],

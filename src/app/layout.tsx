@@ -3,10 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { appConfig } from "@/config/appConfig";
 import { StoreProvider } from "@/context/StoreContext";
-import { Header } from "@/components/layout/Header";
-import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
-import { Footer } from "@/components/layout/Footer";
-import { CartDrawer } from "@/components/cart/CartDrawer";
+import { CustomerAuthGate } from "@/components/auth/CustomerAuthGate";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -34,11 +31,7 @@ export default function RootLayout({
     <html lang="en">
       <body className={`${inter.className} min-h-screen bg-[#F7F8FA] text-[#111827] antialiased`}>
         <StoreProvider>
-          <Header />
-          <main className="min-h-[70vh]">{children}</main>
-          <Footer />
-          <MobileBottomNav />
-          <CartDrawer />
+          <CustomerAuthGate>{children}</CustomerAuthGate>
         </StoreProvider>
       </body>
     </html>

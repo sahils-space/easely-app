@@ -77,6 +77,7 @@ export default function SellerHubPage() {
     categories,
     orders,
     payoutLedger,
+    customer,
     getEffectiveCommissionPct,
     buySellerHubAndApply,
     submitSellerFeePayment,
@@ -117,10 +118,25 @@ export default function SellerHubPage() {
   useEffect(() => {
     const t = setTimeout(() => {
       const saved = window.sessionStorage.getItem(SELLER_SESSION_KEY);
-      if (saved) setActiveSellerId(saved);
+      if (saved) {
+        setActiveSellerId(saved);
+        return;
+      }
+      if (customer.isLoggedIn && customer.email) {
+        const matched = sellers.find(
+          (s) => s.email.toLowerCase() === customer.email.toLowerCase()
+        );
+        if (matched) {
+          setActiveSellerId(matched.id);
+          window.sessionStorage.setItem(SELLER_SESSION_KEY, matched.id);
+        } else {
+          setRegEmail((prev) => prev || customer.email);
+          setRegOwner((prev) => prev || customer.name);
+        }
+      }
     }, 0);
     return () => clearTimeout(t);
-  }, []);
+  }, [customer.isLoggedIn, customer.email, customer.name, sellers]);
 
   const currentSeller = useMemo(
     () => sellers.find((s) => s.id === activeSellerId) ?? null,

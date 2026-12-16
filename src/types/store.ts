@@ -287,6 +287,7 @@ export interface CustomerProfile {
   name: string;
   phone: string;
   email: string;
+  avatarUrl?: string;
   isLoggedIn: boolean;
   addresses: Address[];
   wishlist: string[];

@@ -110,8 +110,16 @@ export default function AccountPage() {
             <div className="rounded-2xl border border-[#F3F4F6] bg-white p-4 shadow-xs">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#E0F7FA] text-[#00796B]">
-                    <User className="h-7 w-7" />
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#E0F7FA] text-[#00796B]">
+                    {customer.avatarUrl ? (
+                      <img
+                        src={customer.avatarUrl}
+                        alt={customer.name}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <User className="h-7 w-7" />
+                    )}
                   </div>
                   <div className="min-w-0">
                     <h2 className="truncate text-base font-extrabold text-[#111827]">

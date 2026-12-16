@@ -141,10 +141,18 @@ export function Header() {
               <Link
                 href="/account"
                 aria-label="Account"
-                className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition hover:bg-white/25"
+                className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-white/15 text-white backdrop-blur-sm transition hover:bg-white/25"
               >
-                <User className="h-4 w-4" />
-                {customer.isLoggedIn && (
+                {customer.avatarUrl ? (
+                  <img
+                    src={customer.avatarUrl}
+                    alt={customer.name || "Account"}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <User className="h-4 w-4" />
+                )}
+                {customer.isLoggedIn && !customer.avatarUrl && (
                   <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#00B14F] ring-2 ring-[#00796B]" />
                 )}
               </Link>
