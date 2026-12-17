@@ -83,8 +83,10 @@ export function Footer() {
             </h3>
             <ul className="space-y-1.5 text-xs text-[#6B7280]">
               <li><Link href="/account" className="hover:text-[#0C831F]">My Account & Orders</Link></li>
-              <li><Link href="/checkout" className="hover:text-[#0C831F]">Checkout</Link></li>
-              <li><Link href="/search" className="hover:text-[#0C831F]">Search Catalog</Link></li>
+              <li><Link href="/faqs" className="hover:text-[#0C831F]">FAQs &amp; Help</Link></li>
+              <li><Link href="/privacy-policy" className="hover:text-[#0C831F]">Privacy Policy</Link></li>
+              <li><Link href="/terms" className="hover:text-[#0C831F]">Terms &amp; Conditions</Link></li>
+              <li><Link href="/refund-policy" className="hover:text-[#0C831F]">Refund Policy</Link></li>
               <li><Link href="/seller" className="font-semibold text-[#0C831F] hover:underline">Sell on {appConfig.appName} (Seller Hub)</Link></li>
             </ul>
           </div>

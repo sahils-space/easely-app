@@ -229,8 +229,10 @@ export interface CartItem {
 
 export type OrderStatus =
   | "Pending"
+  | "Confirmed"
   | "Packed"
   | "Ready to Ship"
+  | "Dispatched"
   | "Shipped"
   | "Out for Delivery"
   | "Delivered"
@@ -281,6 +283,34 @@ export interface Order {
   deliverySlot: string;
   createdAt: string;
   timeline: OrderTimelineStep[];
+  sellerId?: string;
+  courierName?: string;
+  trackingId?: string;
+  trackingUrl?: string;
+}
+
+export type ComplaintIssueType =
+  | "Damaged"
+  | "Wrong Item"
+  | "Delivery Delay"
+  | "Refund"
+  | "Other";
+
+export type ComplaintStatus = "Open" | "In Review" | "Resolved";
+
+export interface OrderComplaint {
+  id: string;
+  orderId: string;
+  sellerId: string;
+  sellerName: string;
+  customerEmail: string;
+  customerName: string;
+  issueType: ComplaintIssueType;
+  message: string;
+  imageUrl?: string;
+  status: ComplaintStatus;
+  reply?: string;
+  createdAt: string;
 }
 
 export interface CustomerProfile {

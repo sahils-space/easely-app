@@ -43,6 +43,8 @@ export function ProductDetailClient({ slug }: { slug: string }) {
     toggleWishlist,
     recordRecentlyViewed,
     getSellerById,
+    userOrders,
+    addProductReview,
     submitReport,
   } = useStore();
 
@@ -65,6 +67,11 @@ export function ProductDetailClient({ slug }: { slug: string }) {
   const [is3dMode, setIs3dMode] = useState(false);
   const [dragTilt, setDragTilt] = useState({ rx: 6, ry: -12 });
   const [isDragging, setIsDragging] = useState(false);
+  const [revRating, setRevRating] = useState(5);
+  const [revTitle, setRevTitle] = useState("");
+  const [revComment, setRevComment] = useState("");
+  const [revSubmitting, setRevSubmitting] = useState(false);
+  const [revDone, setRevDone] = useState(false);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -552,12 +559,114 @@ export function ProductDetailClient({ slug }: { slug: string }) {
             <div className="border-t border-[#E5E7EB] pt-4">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-base font-extrabold text-[#111827]">
-                  Verified Customer Reviews
+                  Verified Customer Reviews ({product.reviewCount})
                 </h2>
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0C831F]">
-                  <ShieldCheck className="h-4 w-4" /> 100% Genuine Buyers
+                  <ShieldCheck className="h-4 w-4" /> {product.rating.toFixed(1)}★ • 100% Genuine Buyers
                 </span>
               </div>
+
+              {customer.isLoggedIn &&
+                userOrders.some(
+                  (o) =>
+                    o.status === "Delivered" &&
+                    o.items.some((i) => i.productId === product.id)
+                ) && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!revComment.trim()) return;
+                      setRevSubmitting(true);
+                      try {
+                        const res = await fetch("/api/reviews", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            productId: product.id,
+                            authorName: customer.name || "Verified Buyer",
+                            rating: revRating,
+                            title: revTitle.trim(),
+                            comment: revComment.trim(),
+                          }),
+                        });
+                        const d = (await res.json()) as {
+                          ok?: boolean;
+                          review?: {
+                            id: string;
+                            authorName: string;
+                            rating: number;
+                            title: string;
+                            comment: string;
+                            verifiedPurchase: boolean;
+                            createdAt: string;
+                          };
+                          rating?: number;
+                          reviewCount?: number;
+                        };
+                        if (d.ok && d.review && d.rating && d.reviewCount) {
+                          addProductReview(
+                            product.id,
+                            d.review,
+                            d.rating,
+                            d.reviewCount
+                          );
+                          setRevTitle("");
+                          setRevComment("");
+                          setRevDone(true);
+                        }
+                      } finally {
+                        setRevSubmitting(false);
+                      }
+                    }}
+                    className="mb-3 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3 text-xs space-y-2"
+                  >
+                    <p className="font-extrabold text-[#111827]">
+                      Write a Verified Review
+                    </p>
+                    {revDone && (
+                      <p className="font-bold text-[#00B14F]">
+                        Thank you! Your review is live.
+                      </p>
+                    )}
+                    <div className="flex items-center gap-1">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => setRevRating(star)}
+                          className={`rounded px-2 py-1 font-bold ${
+                            star <= revRating
+                              ? "bg-[#FF9900] text-white"
+                              : "bg-white text-[#6B7280] border border-[#E5E7EB]"
+                          }`}
+                        >
+                          {star}★
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Review title (optional)"
+                      value={revTitle}
+                      onChange={(e) => setRevTitle(e.target.value)}
+                      className="h-8 w-full rounded-lg border border-[#E5E7EB] bg-white px-2.5"
+                    />
+                    <textarea
+                      rows={2}
+                      placeholder="Share your experience with this product..."
+                      value={revComment}
+                      onChange={(e) => setRevComment(e.target.value)}
+                      className="w-full rounded-lg border border-[#E5E7EB] bg-white p-2"
+                    />
+                    <button
+                      type="submit"
+                      disabled={revSubmitting}
+                      className="h-8 rounded-lg bg-[#00796B] px-3 font-extrabold text-white"
+                    >
+                      {revSubmitting ? "Posting..." : "Post Review"}
+                    </button>
+                  </form>
+                )}
               {product.reviews.length === 0 ? (
                 <p className="text-xs text-[#6B7280]">
                   Rated {product.rating.toFixed(1)}★ across {product.reviewCount} verified orders.

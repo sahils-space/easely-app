@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { Loader2, ShieldCheck } from "lucide-react";
 import { appConfig } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
@@ -111,6 +112,24 @@ export function EaselyGoogleSignInScreen({
         <div className="mt-5 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-[#6B7280]">
           <ShieldCheck className="h-3.5 w-3.5 text-[#00B14F]" />
           <span>Safe, verified sign-in powered by Google</span>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-3 border-t border-[#F3F4F6] pt-3 text-[11px] font-semibold text-[#6B7280]">
+          <Link href="/privacy-policy" className="hover:text-[#00796B] hover:underline">
+            Privacy Policy
+          </Link>
+          <span>•</span>
+          <Link href="/terms" className="hover:text-[#00796B] hover:underline">
+            Terms
+          </Link>
+          <span>•</span>
+          <Link href="/refund-policy" className="hover:text-[#00796B] hover:underline">
+            Refund Policy
+          </Link>
+          <span>•</span>
+          <Link href="/faqs" className="hover:text-[#00796B] hover:underline">
+            FAQs
+          </Link>
         </div>
       </div>
     </div>

@@ -32,6 +32,7 @@ import {
   PlatformSettings,
   Product,
   ProductReport,
+  ProductReview,
   ReportReason,
   Seller,
   StoreSnapshot,
@@ -152,7 +153,19 @@ interface StoreContextValue {
   deleteProduct: (productId: string) => void;
   clearAllProducts: () => void;
   clearAllOrders: () => Promise<boolean>;
-  updateOrderStatus: (orderId: string, status: OrderStatus, note?: string) => void;
+  updateOrderStatus: (
+    orderId: string,
+    status: OrderStatus,
+    note?: string,
+    tracking?: { courierName?: string; trackingId?: string; trackingUrl?: string }
+  ) => void;
+  cancelOrder: (orderId: string) => { ok: boolean; message: string };
+  addProductReview: (
+    productId: string,
+    review: ProductReview,
+    rating: number,
+    reviewCount: number
+  ) => void;
   bulkUpdateOrderStatus: (orderIds: string[], status: OrderStatus) => void;
   upsertZone: (zone: DeliveryZone) => void;
   upsertCoupon: (coupon: Coupon) => void;
@@ -872,8 +885,60 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         });
       }
 
-      const newPayouts: PayoutLedgerEntry[] = Array.from(sellerTotals.entries()).map(
+      const sellerGroups = Array.from(sellerTotals.entries());
+      const isMultiSeller = sellerGroups.length > 1;
+
+      const splitOrders: Order[] = sellerGroups.map(([sellerId, sums], idx) => {
+        const subOrderId = isMultiSeller ? `${orderId}-${idx + 1}` : orderId;
+        const sellerItems = items
+          .filter((i) => i.sellerId === sellerId)
+          .map(({ categorySlug: _c, ...rest }) => rest);
+        const sellerCouponDiscount =
+          appliedCoupon?.sellerId === sellerId
+            ? cartTotals.couponDiscount
+            : !appliedCoupon?.sellerId && idx === 0
+              ? cartTotals.couponDiscount
+              : 0;
+        const sellerDeliveryFee = idx === 0 ? cartTotals.deliveryFee : 0;
+        const sellerProductDiscount = sellerItems.reduce(
+          (s, i) => s + Math.max(0, i.mrp - i.price) * i.quantity,
+          0
+        );
+        return {
+          id: subOrderId,
+          customerId: ownerUserId,
+          customerUserId: ownerUserId,
+          customerEmail: ownerEmail || undefined,
+          customerName: address.fullName,
+          customerPhone: address.phone,
+          address,
+          items: sellerItems,
+          subtotal: sums.gross,
+          productDiscount: sellerProductDiscount,
+          couponCode: sellerCouponDiscount > 0 ? appliedCoupon?.code : undefined,
+          couponDiscount: sellerCouponDiscount,
+          deliveryFee: sellerDeliveryFee,
+          total: Math.max(0, sums.gross - sellerCouponDiscount + sellerDeliveryFee),
+          paymentMethod,
+          paymentStatus: paymentMethod === "COD" ? "Pending" : "Paid",
+          status: "Pending",
+          etaText: selectedZone.etaText,
+          deliverySlot,
+          createdAt: now,
+          sellerId,
+          timeline: [
+            {
+              status: "Pending",
+              timestamp: now,
+              note: "Order placed",
+            },
+          ],
+        };
+      });
+
+      const newPayouts: PayoutLedgerEntry[] = sellerGroups.map(
         ([sellerId, sums], idx) => {
+          const subOrderId = isMultiSeller ? `${orderId}-${idx + 1}` : orderId;
           const seller = snapshot.sellers.find((s) => s.id === sellerId);
           const effectivePct =
             sums.gross > 0
@@ -888,7 +953,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             appliedCoupon?.sellerId === sellerId ? cartTotals.couponDiscount : 0;
           return {
             id: `PAY-${randomNum}-${idx + 1}`,
-            orderId,
+            orderId: subOrderId,
             sellerId,
             sellerName: seller?.storeName ?? "Marketplace Seller",
             grossAmount: Math.max(0, sums.gross - sellerCouponDiscount),
@@ -907,7 +972,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       updateSnapshot((prev) => ({
         ...prev,
-        orders: [order, ...prev.orders],
+        orders: [...splitOrders, ...prev.orders],
         payoutLedger: [...newPayouts, ...prev.payoutLedger],
         // Decrement stock on ordered variants
         products: prev.products.map((p) => ({
@@ -923,10 +988,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         })),
       }));
 
+      // Persist orders, payout ledger, and atomic stock deduction to Supabase
+      fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orders: splitOrders, payouts: newPayouts }),
+      }).catch(() => undefined);
+
       clearCart();
+      const primaryOrder = splitOrders[0] ?? order;
       if (typeof window !== "undefined") {
         try {
-          sessionStorage.setItem("easely_last_placed_order", order.id);
+          sessionStorage.setItem("easely_last_placed_order", primaryOrder.id);
         } catch {
           // ignore storage failures
         }
@@ -946,13 +1019,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           type: "order_placed",
-          order,
+          order: primaryOrder,
           payouts: newPayouts,
           sellerContacts,
         }),
       }).catch(() => undefined);
 
-      return order;
+      return primaryOrder;
     },
     [
       cart,
@@ -1047,26 +1120,102 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const updateOrderStatus = useCallback(
-    (orderId: string, status: OrderStatus, note?: string) => {
+    (
+      orderId: string,
+      status: OrderStatus,
+      note?: string,
+      tracking?: { courierName?: string; trackingId?: string; trackingUrl?: string }
+    ) => {
       const now = new Date().toISOString();
+      updateSnapshot((prev) => {
+        const target = prev.orders.find((o) => o.id === orderId);
+        const shouldRestore =
+          status === "Cancelled" && target && target.status !== "Cancelled";
+
+        return {
+          ...prev,
+          orders: prev.orders.map((o) =>
+            o.id === orderId
+              ? {
+                  ...o,
+                  status,
+                  paymentStatus: status === "Delivered" ? "Paid" : o.paymentStatus,
+                  courierName: tracking?.courierName ?? o.courierName,
+                  trackingId: tracking?.trackingId ?? o.trackingId,
+                  trackingUrl: tracking?.trackingUrl ?? o.trackingUrl,
+                  timeline: [
+                    ...o.timeline,
+                    {
+                      status,
+                      timestamp: now,
+                      note: note ?? `Status updated to ${status}`,
+                    },
+                  ],
+                }
+              : o
+          ),
+          products: shouldRestore
+            ? prev.products.map((p) => ({
+                ...p,
+                variants: p.variants.map((v) => {
+                  const ordered = target.items.find(
+                    (i) => i.productId === p.id && i.variantId === v.id
+                  );
+                  return ordered ? { ...v, stock: v.stock + ordered.quantity } : v;
+                }),
+              }))
+            : prev.products,
+        };
+      });
+
+      fetch("/api/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId,
+          status,
+          note,
+          ...(tracking ?? {}),
+        }),
+      }).catch(() => undefined);
+    },
+    [updateSnapshot]
+  );
+
+  const cancelOrder = useCallback(
+    (orderId: string) => {
+      const target = snapshot.orders.find((o) => o.id === orderId);
+      if (!target) return { ok: false, message: "Order not found." };
+      if (!["Pending", "Confirmed", "Packed", "Ready to Ship"].includes(target.status)) {
+        return {
+          ok: false,
+          message: "Order cannot be cancelled after it has been dispatched.",
+        };
+      }
+      updateOrderStatus(orderId, "Cancelled", "Cancelled by customer; stock restored");
+      return { ok: true, message: "Order cancelled and stock restored." };
+    },
+    [snapshot.orders, updateOrderStatus]
+  );
+
+  const addProductReview = useCallback(
+    (
+      productId: string,
+      review: ProductReview,
+      rating: number,
+      reviewCount: number
+    ) => {
       updateSnapshot((prev) => ({
         ...prev,
-        orders: prev.orders.map((o) =>
-          o.id === orderId
+        products: prev.products.map((p) =>
+          p.id === productId
             ? {
-                ...o,
-                status,
-                paymentStatus: status === "Delivered" ? "Paid" : o.paymentStatus,
-                timeline: [
-                  ...o.timeline,
-                  {
-                    status,
-                    timestamp: now,
-                    note: note ?? `Status updated to ${status}`,
-                  },
-                ],
+                ...p,
+                reviews: [review, ...p.reviews],
+                rating,
+                reviewCount,
               }
-            : o
+            : p
         ),
       }));
     },
@@ -1626,6 +1775,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         clearAllProducts,
         clearAllOrders,
         updateOrderStatus,
+        cancelOrder,
+        addProductReview,
         bulkUpdateOrderStatus,
         upsertZone,
         upsertCoupon,

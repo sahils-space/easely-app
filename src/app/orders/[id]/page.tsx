@@ -18,7 +18,9 @@ import { OrderStatus } from "@/types/store";
 
 const STEPS: OrderStatus[] = [
   "Pending",
+  "Confirmed",
   "Packed",
+  "Dispatched",
   "Out for Delivery",
   "Delivered",
 ];
@@ -27,7 +29,7 @@ export default function OrderTrackingPage() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const isNewlyPlaced = searchParams.get("placed") === "1";
-  const { orders, customer } = useStore();
+  const { orders, customer, cancelOrder } = useStore();
 
   const rawOrder = orders.find((o) => o.id === params.id);
   const order = ordersService.canViewOrder(rawOrder, customer)
@@ -79,6 +81,17 @@ export default function OrderTrackingPage() {
             <span className="rounded-full bg-[#ECFDF5] px-3 py-1 text-xs font-extrabold text-[#0C831F]">
               {order.status}
             </span>
+            {["Pending", "Confirmed", "Packed", "Ready to Ship"].includes(
+              order.status
+            ) && (
+              <button
+                type="button"
+                onClick={() => cancelOrder(order.id)}
+                className="no-print rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-100"
+              >
+                Cancel Order
+              </button>
+            )}
             <button
               type="button"
               onClick={() => window.print()}
@@ -88,6 +101,26 @@ export default function OrderTrackingPage() {
             </button>
           </div>
         </div>
+
+        {(order.courierName || order.trackingId) && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#1E88E5]/20 bg-[#EAF2FF] px-3.5 py-2.5 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-extrabold text-[#1E88E5]">
+              <Truck className="h-4 w-4" />
+              Dispatched via {order.courierName || "Courier"} • Tracking ID:{" "}
+              <span className="font-mono">{order.trackingId}</span>
+            </span>
+            {order.trackingUrl && (
+              <a
+                href={order.trackingUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="font-extrabold text-[#00796B] hover:underline"
+              >
+                Track Shipment →
+              </a>
+            )}
+          </div>
+        )}
 
         {/* Stepper */}
         {order.status !== "Cancelled" && order.status !== "Returned" && (

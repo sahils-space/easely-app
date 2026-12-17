@@ -1,14 +1,122 @@
 "use client";
 
-import React from "react";
-import { AlertTriangle, Ban, CheckCircle2, Eye, Trash2 } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { AlertTriangle, Ban, CheckCircle2, Eye, MessageSquare, Trash2 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
+import { ComplaintStatus, OrderComplaint } from "@/types/store";
 
 export function ReportsTab() {
   const { reports, moderateReport } = useStore();
+  const [complaints, setComplaints] = useState<OrderComplaint[]>([]);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    fetch("/api/complaints", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { ok?: boolean; complaints?: OrderComplaint[] }) => {
+        if (d.ok && Array.isArray(d.complaints)) {
+          setComplaints(d.complaints);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const handleUpdateComplaint = async (id: string, status: ComplaintStatus) => {
+    const reply = replyDrafts[id];
+    const res = await fetch("/api/complaints", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status, ...(reply !== undefined ? { reply } : {}) }),
+    }).catch(() => null);
+    if (res?.ok) {
+      const d = (await res.json()) as { complaint?: OrderComplaint };
+      if (d.complaint) {
+        setComplaints((prev) =>
+          prev.map((c) => (c.id === id ? d.complaint! : c))
+        );
+      }
+    }
+  };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      {/* Customer Order Complaints */}
+      <div className="space-y-3">
+        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4">
+          <h3 className="flex items-center gap-2 text-sm font-extrabold text-[#111827]">
+            <MessageSquare className="h-4 w-4 text-[#1E88E5]" /> Customer Order
+            Complaints ({complaints.length})
+          </h3>
+          <p className="text-xs text-[#6B7280]">
+            Update status (Open → In Review → Resolved) and send replies visible to customers in /account.
+          </p>
+        </div>
+
+        {complaints.length === 0 ? (
+          <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 text-center text-xs text-[#6B7280]">
+            No customer order complaints submitted yet.
+          </div>
+        ) : (
+          complaints.map((c) => (
+            <div
+              key={c.id}
+              className="rounded-2xl border border-[#E5E7EB] bg-white p-4 space-y-2.5 text-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F4F6F8] pb-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-extrabold text-[#111827]">{c.id}</span>
+                  <span className="rounded bg-[#FFF3E0] px-2 py-0.5 font-bold text-[#B45309]">
+                    {c.issueType}
+                  </span>
+                  <span className="text-[#6B7280]">
+                    Order {c.orderId} • {c.sellerName}
+                  </span>
+                </div>
+                <span className="rounded-full bg-[#EAF2FF] px-2.5 py-0.5 font-bold text-[#1E88E5]">
+                  {c.status}
+                </span>
+              </div>
+              <p className="text-[#111827]">
+                <strong>{c.customerName}:</strong> {c.message}
+              </p>
+              {c.imageUrl && (
+                <img
+                  src={c.imageUrl}
+                  alt="Complaint attachment"
+                  className="h-20 w-20 rounded-xl border border-[#E5E7EB] object-cover"
+                />
+              )}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <input
+                  type="text"
+                  placeholder="Write admin/seller reply..."
+                  value={replyDrafts[c.id] ?? c.reply ?? ""}
+                  onChange={(e) =>
+                    setReplyDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))
+                  }
+                  className="h-8 flex-1 rounded-lg border border-[#E5E7EB] px-2.5"
+                />
+                {(["Open", "In Review", "Resolved"] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => void handleUpdateComplaint(c.id, st)}
+                    className={`h-8 rounded-lg px-2.5 font-bold ${
+                      c.status === st
+                        ? "bg-[#0C831F] text-white"
+                        : "border border-[#E5E7EB] bg-white text-[#111827] hover:bg-[#F4F6F8]"
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Product Reports */}
       <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4">
         <h3 className="text-sm font-extrabold text-[#111827]">
           Customer Reports & Moderation Queue ({reports.length})

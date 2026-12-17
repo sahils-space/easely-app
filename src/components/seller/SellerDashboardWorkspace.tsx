@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Box,
@@ -21,7 +21,13 @@ import {
 } from "lucide-react";
 import { appConfig, formatPrice } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
-import { OrderStatus, Product, Seller } from "@/types/store";
+import {
+  ComplaintStatus,
+  OrderComplaint,
+  OrderStatus,
+  Product,
+  Seller,
+} from "@/types/store";
 import { AdvancedProductUploader } from "@/components/seller/AdvancedProductUploader";
 import { BulkCatalogUpload } from "@/components/seller/BulkCatalogUpload";
 import { SellerSettingsTab } from "@/components/seller/SellerSettingsTab";
@@ -40,9 +46,12 @@ type SellerTab =
 type SellerOrderFilter =
   | "All"
   | "Pending"
+  | "Confirmed"
   | "Packed"
   | "Ready to Ship"
+  | "Dispatched"
   | "Shipped"
+  | "Out for Delivery"
   | "Delivered"
   | "Cancelled"
   | "Returned";
@@ -63,6 +72,45 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
   const [inventoryQuery, setInventoryQuery] = useState("");
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [courierDraft, setCourierDraft] = useState("");
+  const [trackingIdDraft, setTrackingIdDraft] = useState("");
+  const [trackingUrlDraft, setTrackingUrlDraft] = useState("");
+  const [trackingSaved, setTrackingSaved] = useState(false);
+  const [sellerComplaints, setSellerComplaints] = useState<OrderComplaint[]>([]);
+  const [complaintReplies, setComplaintReplies] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    fetch(`/api/complaints?sellerId=${encodeURIComponent(seller.id)}`, {
+      cache: "no-store",
+    })
+      .then((r) => r.json())
+      .then((d: { ok?: boolean; complaints?: OrderComplaint[] }) => {
+        if (d.ok && Array.isArray(d.complaints)) {
+          setSellerComplaints(d.complaints);
+        }
+      })
+      .catch(() => undefined);
+  }, [seller.id]);
+
+  const handleUpdateSellerComplaint = async (
+    id: string,
+    status: ComplaintStatus
+  ) => {
+    const reply = complaintReplies[id];
+    const res = await fetch("/api/complaints", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status, ...(reply !== undefined ? { reply } : {}) }),
+    }).catch(() => null);
+    if (res?.ok) {
+      const d = (await res.json()) as { complaint?: OrderComplaint };
+      if (d.complaint) {
+        setSellerComplaints((prev) =>
+          prev.map((c) => (c.id === id ? d.complaint! : c))
+        );
+      }
+    }
+  };
   const [sellerToast, setSellerToast] = useState<string | null>(null);
 
   const myProducts = useMemo(
@@ -618,9 +666,11 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
                             >
                               {[
                                 "Pending",
+                                "Confirmed",
                                 "Packed",
                                 "Ready to Ship",
-                                "Shipped",
+                                "Dispatched",
+                                "Out for Delivery",
                                 "Delivered",
                                 "Cancelled",
                                 "Returned",
@@ -759,12 +809,73 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
                             >
                               {p.status}
                             </span>
+                            {p.status === "Settled" && p.transactionRef && (
+                              <p className="mt-1 text-[10px] font-semibold text-[#6B7280]">
+                                UTR: {p.transactionRef}
+                                {p.settledAt ? ` • ${p.settledAt}` : ""}
+                              </p>
+                            )}
                           </td>
                         </tr>
                       ))
                     )}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Seller Order Complaints */}
+              <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 space-y-3 text-xs">
+                <h3 className="text-sm font-extrabold text-[#111827]">
+                  Customer Order Complaints ({sellerComplaints.length})
+                </h3>
+                {sellerComplaints.length === 0 ? (
+                  <p className="text-[#6B7280]">No customer complaints for your store.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {sellerComplaints.map((c) => (
+                      <div
+                        key={c.id}
+                        className="rounded-xl border border-[#E5E7EB] p-3 space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-extrabold text-[#111827]">
+                            {c.id} • Order {c.orderId} ({c.issueType})
+                          </span>
+                          <span className="rounded-full bg-[#EAF2FF] px-2.5 py-0.5 font-bold text-[#1E88E5]">
+                            {c.status}
+                          </span>
+                        </div>
+                        <p className="text-[#4B5563]">
+                          {c.customerName}: &ldquo;{c.message}&rdquo;
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="text"
+                            placeholder="Write reply to customer..."
+                            value={complaintReplies[c.id] ?? c.reply ?? ""}
+                            onChange={(e) =>
+                              setComplaintReplies((prev) => ({
+                                ...prev,
+                                [c.id]: e.target.value,
+                              }))
+                            }
+                            className="h-8 flex-1 rounded-lg border border-[#E5E7EB] px-2.5"
+                          />
+                          {(["In Review", "Resolved"] as const).map((st) => (
+                            <button
+                              key={st}
+                              type="button"
+                              onClick={() => void handleUpdateSellerComplaint(c.id, st)}
+                              className="h-8 rounded-lg bg-[#111827] px-2.5 font-bold text-white hover:bg-[#1F2937]"
+                            >
+                              Mark {st}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -785,21 +896,35 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
           <div className="flex h-full w-full max-w-md flex-col justify-between overflow-y-auto bg-white p-5 shadow-2xl">
             <div className="space-y-4 text-xs">
               <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-3">
-                <div>
-                  <p className="text-[11px] font-bold text-[#6B7280]">
-                    PACKING SLIP
-                  </p>
-                  <h3 className="text-base font-extrabold text-[#111827]">
-                    {selectedOrder.id}
-                  </h3>
+                <div className="flex items-center gap-2.5">
+                  {seller.logoUrl && (
+                    <img
+                      src={seller.logoUrl}
+                      alt={seller.storeName}
+                      className="h-9 w-9 rounded-lg border border-[#E5E7EB] object-cover"
+                    />
+                  )}
+                  <div>
+                    <p className="text-[11px] font-bold text-[#6B7280]">
+                      {seller.storeName} • PACKING SLIP
+                    </p>
+                    <h3 className="text-base font-extrabold text-[#111827]">
+                      {selectedOrder.id}
+                    </h3>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedOrderId(null)}
-                  className="rounded-lg p-1 text-[#6B7280] hover:bg-[#F4F6F8]"
-                >
-                  <X className="h-5 w-5" />
-                </button>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-[#EAF2FF] px-2 py-0.5 text-[10px] font-extrabold text-[#1E88E5]">
+                    {selectedOrder.paymentMethod === "COD" ? "COD" : "PREPAID"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOrderId(null)}
+                    className="no-print rounded-lg p-1 text-[#6B7280] hover:bg-[#F4F6F8]"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-1 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3.5">
@@ -854,9 +979,11 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
                 >
                   {[
                     "Pending",
+                    "Confirmed",
                     "Packed",
                     "Ready to Ship",
-                    "Shipped",
+                    "Dispatched",
+                    "Out for Delivery",
                     "Delivered",
                     "Cancelled",
                     "Returned",
@@ -866,6 +993,85 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
                     </option>
                   ))}
                 </select>
+              </div>
+
+              {/* Courier & Tracking Editor */}
+              <div className="no-print rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="font-extrabold text-[#111827]">
+                    Courier &amp; Tracking Details
+                  </p>
+                  {trackingSaved && (
+                    <span className="font-bold text-[#00B14F]">Saved ✓</span>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  placeholder="Courier Name (e.g. Delhivery, India Post)"
+                  value={courierDraft || selectedOrder.courierName || ""}
+                  onChange={(e) => setCourierDraft(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-[#E5E7EB] bg-white px-2.5"
+                />
+                <input
+                  type="text"
+                  placeholder="Tracking ID / AWB Number"
+                  value={trackingIdDraft || selectedOrder.trackingId || ""}
+                  onChange={(e) => setTrackingIdDraft(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-[#E5E7EB] bg-white px-2.5 font-mono"
+                />
+                <input
+                  type="url"
+                  placeholder="Tracking URL (optional)"
+                  value={trackingUrlDraft || selectedOrder.trackingUrl || ""}
+                  onChange={(e) => setTrackingUrlDraft(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-[#E5E7EB] bg-white px-2.5"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextCourier =
+                      (courierDraft || selectedOrder.courierName || "").trim();
+                    const nextId =
+                      (trackingIdDraft || selectedOrder.trackingId || "").trim();
+                    const nextUrl =
+                      (trackingUrlDraft || selectedOrder.trackingUrl || "").trim();
+                    updateOrderStatus(
+                      selectedOrder.id,
+                      selectedOrder.status === "Pending" ||
+                        selectedOrder.status === "Confirmed" ||
+                        selectedOrder.status === "Packed" ||
+                        selectedOrder.status === "Ready to Ship"
+                        ? "Dispatched"
+                        : selectedOrder.status,
+                      `Dispatched via ${nextCourier || "Courier"} (${nextId})`,
+                      {
+                        courierName: nextCourier || undefined,
+                        trackingId: nextId || undefined,
+                        trackingUrl: nextUrl || undefined,
+                      }
+                    );
+                    setTrackingSaved(true);
+                    setTimeout(() => setTrackingSaved(false), 2500);
+                  }}
+                  className="h-9 w-full rounded-lg bg-[#00796B] font-extrabold text-white hover:bg-[#00695C]"
+                >
+                  Save Tracking &amp; Mark Dispatched
+                </button>
+              </div>
+
+              <div className="rounded-xl border border-[#E5E7EB] p-3 space-y-1">
+                {selectedOrder.couponDiscount > 0 && (
+                  <div className="flex justify-between text-[#00B14F]">
+                    <span>Coupon ({selectedOrder.couponCode})</span>
+                    <span className="font-bold">
+                      −{formatPrice(selectedOrder.couponDiscount)}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between font-extrabold text-[#111827]">
+                  <span>Final Total</span>
+                  <span>{formatPrice(selectedOrder.total)}</span>
+                </div>
               </div>
 
               {(seller.gstin || seller.invoiceThankYouNote) && (

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -22,6 +22,8 @@ import { appConfig, formatPrice } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
 import { ProductCard } from "@/components/product/ProductCard";
 import { EmailOtpGoogleAuth } from "@/components/auth/EmailOtpGoogleAuth";
+import { resizeImageToDataUrl } from "@/lib/imageUpload";
+import { ComplaintIssueType, OrderComplaint } from "@/types/store";
 
 export default function AccountPage() {
   const {
@@ -35,9 +37,75 @@ export default function AccountPage() {
   } = useStore();
 
   const [section, setSection] = useState<
-    "overview" | "orders" | "addresses" | "wishlist" | "faqs"
+    "overview" | "orders" | "addresses" | "wishlist" | "complaints" | "faqs"
   >("overview");
   const [sharedCopied, setSharedCopied] = useState(false);
+  const [complaints, setComplaints] = useState<OrderComplaint[]>([]);
+  const [cmpOrderId, setCmpOrderId] = useState("");
+  const [cmpIssueType, setCmpIssueType] = useState<ComplaintIssueType>("Damaged");
+  const [cmpMessage, setCmpMessage] = useState("");
+  const [cmpImageUrl, setCmpImageUrl] = useState("");
+  const [cmpSubmitting, setCmpSubmitting] = useState(false);
+  const [cmpFeedback, setCmpFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!customer.isLoggedIn || !customer.email) return;
+    fetch(`/api/complaints?email=${encodeURIComponent(customer.email)}`, {
+      cache: "no-store",
+    })
+      .then((r) => r.json())
+      .then((d: { ok?: boolean; complaints?: OrderComplaint[] }) => {
+        if (d.ok && Array.isArray(d.complaints)) {
+          setComplaints(d.complaints);
+        }
+      })
+      .catch(() => undefined);
+  }, [customer.isLoggedIn, customer.email]);
+
+  const handleSubmitComplaint = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const orderId = cmpOrderId.trim() || userOrders[0]?.id || "";
+    if (!orderId || !cmpMessage.trim()) {
+      setCmpFeedback("Please select/enter an Order ID and describe your issue.");
+      return;
+    }
+    const matchedOrder = userOrders.find((o) => o.id === orderId);
+    const sellerId = matchedOrder?.sellerId || matchedOrder?.items[0]?.sellerId || "";
+    const sellerName = matchedOrder?.items[0]?.brand || "Easely Store";
+    setCmpSubmitting(true);
+    setCmpFeedback(null);
+    try {
+      const res = await fetch("/api/complaints", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId,
+          sellerId,
+          sellerName,
+          customerEmail: customer.email,
+          customerName: customer.name,
+          issueType: cmpIssueType,
+          message: cmpMessage.trim(),
+          imageUrl: cmpImageUrl || undefined,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        complaint?: OrderComplaint;
+        error?: string;
+      };
+      if (data.ok && data.complaint) {
+        setComplaints((prev) => [data.complaint!, ...prev]);
+        setCmpMessage("");
+        setCmpImageUrl("");
+        setCmpFeedback("Complaint submitted! Track status & replies below.");
+      } else {
+        setCmpFeedback(data.error || "Could not submit complaint.");
+      }
+    } finally {
+      setCmpSubmitting(false);
+    }
+  };
 
   const wishlistProducts = products.filter((p) =>
     customer.wishlist.includes(p.id)
@@ -182,9 +250,8 @@ export default function AccountPage() {
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setSection("faqs")}
+              <Link
+                href="/faqs"
                 className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-[#F3F4F6] bg-white p-3.5 text-center shadow-xs transition hover:border-[#00B14F]"
               >
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF3E0] text-[#D97706]">
@@ -193,7 +260,7 @@ export default function AccountPage() {
                 <span className="text-xs font-extrabold text-[#111827]">
                   FAQs
                 </span>
-              </button>
+              </Link>
             </div>
 
             {/* Split Refer & Earn Card */}
@@ -268,18 +335,17 @@ export default function AccountPage() {
                 <ChevronRight className="h-4 w-4 text-[#6B7280]" />
               </button>
 
-              <a
-                href={`https://wa.me/${appConfig.supportWhatsApp}`}
-                target="_blank"
-                rel="noreferrer"
+              <button
+                type="button"
+                onClick={() => setSection("complaints")}
                 className="flex w-full items-center justify-between px-4 py-3.5 text-left font-bold text-[#111827] hover:bg-[#F7F8FA]"
               >
                 <span className="inline-flex items-center gap-3">
                   <MessageSquareWarning className="h-4 w-4 text-[#D97706]" /> My
-                  complaints &amp; support
+                  complaints &amp; support ({complaints.length})
                 </span>
                 <ChevronRight className="h-4 w-4 text-[#6B7280]" />
-              </a>
+              </button>
 
               <Link
                 href="/seller"
@@ -375,6 +441,136 @@ export default function AccountPage() {
                     </div>
                   ))
                 )}
+              </div>
+            )}
+
+            {section === "complaints" && (
+              <div className="space-y-4">
+                <form
+                  onSubmit={handleSubmitComplaint}
+                  className="rounded-2xl border border-[#F3F4F6] bg-white p-4 shadow-xs text-xs space-y-3"
+                >
+                  <p className="text-sm font-extrabold text-[#111827]">
+                    Submit an Order Complaint
+                  </p>
+                  {cmpFeedback && (
+                    <p className="rounded-xl bg-[#E6F9EE] px-3 py-2 font-bold text-[#00796B]">
+                      {cmpFeedback}
+                    </p>
+                  )}
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block font-bold text-[#6B7280]">
+                        Order ID *
+                      </label>
+                      {userOrders.length > 0 ? (
+                        <select
+                          value={cmpOrderId || userOrders[0].id}
+                          onChange={(e) => setCmpOrderId(e.target.value)}
+                          className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 font-bold"
+                        >
+                          {userOrders.map((o) => (
+                            <option key={o.id} value={o.id}>
+                              {o.id} • {formatPrice(o.total)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type="text"
+                          placeholder="e.g. OM-2026-1234"
+                          value={cmpOrderId}
+                          onChange={(e) => setCmpOrderId(e.target.value)}
+                          className="h-10 w-full rounded-xl border border-[#E5E7EB] px-3 font-bold"
+                        />
+                      )}
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-bold text-[#6B7280]">
+                        Issue Type
+                      </label>
+                      <select
+                        value={cmpIssueType}
+                        onChange={(e) =>
+                          setCmpIssueType(e.target.value as ComplaintIssueType)
+                        }
+                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 font-bold"
+                      >
+                        {["Damaged", "Wrong Item", "Delivery Delay", "Refund", "Other"].map(
+                          (t) => (
+                            <option key={t} value={t}>
+                              {t}
+                            </option>
+                          )
+                        )}
+                      </select>
+                    </div>
+                  </div>
+                  <textarea
+                    rows={3}
+                    placeholder="Describe your issue..."
+                    value={cmpMessage}
+                    onChange={(e) => setCmpMessage(e.target.value)}
+                    className="w-full rounded-xl border border-[#E5E7EB] p-3 font-medium"
+                  />
+                  <div>
+                    <label className="mb-1 block font-bold text-[#6B7280]">
+                      Attach Photo (Optional)
+                    </label>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const dataUrl = await resizeImageToDataUrl(file, 600).catch(
+                          () => ""
+                        );
+                        if (dataUrl) setCmpImageUrl(dataUrl);
+                      }}
+                      className="text-[11px]"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={cmpSubmitting}
+                    className="h-10 rounded-xl bg-[#00796B] px-5 font-extrabold text-white hover:bg-[#00695C] disabled:opacity-60"
+                  >
+                    {cmpSubmitting ? "Submitting..." : "Submit Complaint"}
+                  </button>
+                </form>
+
+                <div className="space-y-2.5">
+                  {complaints.map((c) => (
+                    <div
+                      key={c.id}
+                      className="rounded-2xl border border-[#F3F4F6] bg-white p-4 text-xs shadow-xs space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-extrabold text-[#111827]">
+                          {c.id} • Order {c.orderId} ({c.issueType})
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                            c.status === "Resolved"
+                              ? "bg-[#E6F9EE] text-[#00B14F]"
+                              : c.status === "In Review"
+                                ? "bg-[#EAF2FF] text-[#1E88E5]"
+                                : "bg-[#FFF3E0] text-[#B45309]"
+                          }`}
+                        >
+                          {c.status}
+                        </span>
+                      </div>
+                      <p className="text-[#4B5563]">{c.message}</p>
+                      {c.reply && (
+                        <div className="rounded-xl bg-[#EAF2FF]/70 p-2.5 font-semibold text-[#1E88E5]">
+                          Support Reply: {c.reply}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 

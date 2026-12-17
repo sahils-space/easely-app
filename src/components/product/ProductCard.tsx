@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { BadgeCheck, Heart, Minus, Plus, Sparkles } from "lucide-react";
+import { BadgeCheck, Heart, Minus, Plus, Sparkles, Star } from "lucide-react";
 import { appConfig, formatPrice } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
 import { getSellerSlug } from "@/lib/shopWindows";
@@ -113,8 +113,8 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
         {/* Bottom-right Solid Bright-Green "+" Quick-Add or Stepper */}
         <div className="absolute bottom-2 right-2">
           {outOfStock ? (
-            <span className="rounded-lg bg-gray-200 px-2 py-1 text-[10px] font-bold text-gray-600">
-              {storePaused ? "Store Paused" : "Out"}
+            <span className="rounded-lg bg-gray-200 px-2 py-1 text-[10px] font-bold text-gray-700">
+              {storePaused ? "Store Paused" : "Out of Stock"}
             </span>
           ) : qty === 0 ? (
             <button
@@ -158,18 +158,24 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
       {/* Card Body */}
       <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-3">
         <div>
-          {/* 1-2 Tiny Pastel Tag Pills */}
-          <div className="mb-1.5 flex flex-wrap items-center gap-1">
-            {tagPills.map((pill, idx) => (
-              <span
-                key={`${pill}-${idx}`}
-                className={`max-w-[95px] truncate rounded-full px-2 py-0.5 text-[9px] font-bold ${
-                  PASTEL_PILLS[idx % PASTEL_PILLS.length]
-                }`}
-              >
-                {pill}
-              </span>
-            ))}
+          <div className="mb-1.5 flex items-center justify-between gap-1">
+            <div className="flex flex-wrap items-center gap-1">
+              {tagPills.map((pill, idx) => (
+                <span
+                  key={`${pill}-${idx}`}
+                  className={`max-w-[85px] truncate rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                    PASTEL_PILLS[idx % PASTEL_PILLS.length]
+                  }`}
+                >
+                  {pill}
+                </span>
+              ))}
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-extrabold text-[#111827]">
+              <Star className="h-2.5 w-2.5 fill-[#FF9900] text-[#FF9900]" />
+              {product.rating.toFixed(1)}
+              <span className="text-[#6B7280]">({product.reviewCount})</span>
+            </span>
           </div>
 
           <Link

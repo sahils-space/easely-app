@@ -1,0 +1,296 @@
+import { NextRequest, NextResponse } from "next/server";
+import { Order, OrderStatus, PayoutLedgerEntry, ProductVariant } from "@/types/store";
+
+export const dynamic = "force-dynamic";
+
+function getSupabaseEnv() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceKey) return null;
+  return { url, serviceKey };
+}
+
+async function sbFetch(
+  url: string,
+  serviceKey: string,
+  path: string,
+  init?: RequestInit
+) {
+  return fetch(`${url}/rest/v1/${path}`, {
+    ...init,
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+    cache: "no-store",
+  });
+}
+
+async function adjustProductStock(
+  url: string,
+  serviceKey: string,
+  items: Array<{ productId: string; variantId: string; quantity: number }>,
+  direction: -1 | 1
+): Promise<{ ok: boolean; error?: string }> {
+  const productIds = Array.from(new Set(items.map((i) => i.productId)));
+  if (productIds.length === 0) return { ok: true };
+
+  const inFilter = productIds.map((id) => `"${id}"`).join(",");
+  const prodRes = await sbFetch(
+    url,
+    serviceKey,
+    `products?id=in.(${encodeURIComponent(inFilter)})&select=id,title,variants`
+  );
+  if (!prodRes.ok) return { ok: false, error: "Could not verify product stock." };
+
+  const dbProducts = (await prodRes.json()) as Array<{
+    id: string;
+    title: string;
+    variants: ProductVariant[];
+  }>;
+
+  for (const prod of dbProducts) {
+    const orderItems = items.filter((i) => i.productId === prod.id);
+    const nextVariants = (prod.variants ?? []).map((v) => {
+      const matched = orderItems.find((i) => i.variantId === v.id);
+      if (!matched) return v;
+      if (direction === -1 && v.stock < matched.quantity) {
+        return { ...v, _insufficient: true };
+      }
+      return {
+        ...v,
+        stock: Math.max(0, v.stock + direction * matched.quantity),
+      };
+    });
+
+    if (nextVariants.some((v) => (v as { _insufficient?: boolean })._insufficient)) {
+      return {
+        ok: false,
+        error: `"${prod.title}" does not have enough stock remaining.`,
+      };
+    }
+
+    await sbFetch(
+      url,
+      serviceKey,
+      `products?id=eq.${encodeURIComponent(prod.id)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ variants: nextVariants }),
+      }
+    );
+  }
+
+  return { ok: true };
+}
+
+export async function POST(req: NextRequest) {
+  const env = getSupabaseEnv();
+  if (!env) {
+    return NextResponse.json({ ok: false, error: "Database not configured" }, { status: 503 });
+  }
+
+  try {
+    const body = (await req.json()) as {
+      orders?: Order[];
+      payouts?: PayoutLedgerEntry[];
+    };
+    const orders = Array.isArray(body.orders) ? body.orders : [];
+    const payouts = Array.isArray(body.payouts) ? body.payouts : [];
+
+    if (orders.length === 0) {
+      return NextResponse.json({ ok: false, error: "No orders provided" }, { status: 400 });
+    }
+
+    const allItems = orders.flatMap((o) =>
+      o.items.map((i) => ({
+        productId: i.productId,
+        variantId: i.variantId,
+        quantity: i.quantity,
+      }))
+    );
+
+    const stockRes = await adjustProductStock(env.url, env.serviceKey, allItems, -1);
+    if (!stockRes.ok) {
+      return NextResponse.json({ ok: false, error: stockRes.error }, { status: 409 });
+    }
+
+    const dbOrders = orders.map((o) => ({
+      id: o.id,
+      customer_id: o.customerUserId || o.customerId || "guest",
+      customer_name: o.customerName,
+      customer_phone: o.customerPhone,
+      address: {
+        ...o.address,
+        ...(o.customerEmail ? { _customerEmail: o.customerEmail.toLowerCase() } : {}),
+        ...(o.sellerId ? { _sellerId: o.sellerId } : {}),
+        ...(o.courierName ? { _courierName: o.courierName } : {}),
+        ...(o.trackingId ? { _trackingId: o.trackingId } : {}),
+        ...(o.trackingUrl ? { _trackingUrl: o.trackingUrl } : {}),
+      },
+      items: o.items,
+      subtotal: o.subtotal,
+      product_discount: o.productDiscount,
+      coupon_code: o.couponCode ?? null,
+      coupon_discount: o.couponDiscount,
+      delivery_fee: o.deliveryFee,
+      total: o.total,
+      payment_method: o.paymentMethod,
+      payment_status: o.paymentStatus,
+      status: o.status,
+      eta_text: o.etaText,
+      delivery_slot: o.deliverySlot,
+      timeline: o.timeline,
+      created_at: o.createdAt,
+    }));
+
+    const ordRes = await sbFetch(env.url, env.serviceKey, "orders?on_conflict=id", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates" },
+      body: JSON.stringify(dbOrders),
+    });
+    if (!ordRes.ok) {
+      const txt = await ordRes.text();
+      return NextResponse.json({ ok: false, error: txt || "Order save failed" }, { status: 500 });
+    }
+
+    if (payouts.length > 0) {
+      const dbPayouts = payouts.map((p) => ({
+        id: p.id,
+        order_id: p.orderId,
+        seller_id: p.sellerId,
+        seller_name: p.sellerName,
+        gross_amount: p.grossAmount,
+        commission_pct: p.commissionPct,
+        platform_commission: p.platformCommission,
+        delivery_fee: p.deliveryFee,
+        net_seller_payout: p.netSellerPayout,
+        status: p.status,
+        transaction_ref: p.transactionRef ?? null,
+        settled_at: p.settledAt ?? null,
+        created_at: p.createdAt,
+      }));
+
+      await sbFetch(env.url, env.serviceKey, "payout_ledger?on_conflict=id", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates" },
+        body: JSON.stringify(dbPayouts),
+      });
+    }
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : "Order failed" },
+      { status: 400 }
+    );
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  const env = getSupabaseEnv();
+  if (!env) {
+    return NextResponse.json({ ok: false, error: "Database not configured" }, { status: 503 });
+  }
+
+  try {
+    const body = (await req.json()) as {
+      orderId?: string;
+      status?: OrderStatus;
+      note?: string;
+      courierName?: string;
+      trackingId?: string;
+      trackingUrl?: string;
+      cancelByCustomer?: boolean;
+    };
+
+    const orderId = body.orderId?.trim();
+    if (!orderId) {
+      return NextResponse.json({ ok: false, error: "orderId required" }, { status: 400 });
+    }
+
+    const res = await sbFetch(
+      env.url,
+      env.serviceKey,
+      `orders?id=eq.${encodeURIComponent(orderId)}&select=*`
+    );
+    const rows = (await res.json()) as Array<Record<string, unknown>>;
+    const existing = rows[0];
+    if (!existing) {
+      return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
+    }
+
+    const prevStatus = String(existing.status ?? "Pending") as OrderStatus;
+    const nextStatus = (body.cancelByCustomer ? "Cancelled" : body.status) ?? prevStatus;
+
+    if (
+      body.cancelByCustomer &&
+      !["Pending", "Confirmed", "Packed", "Ready to Ship"].includes(prevStatus)
+    ) {
+      return NextResponse.json(
+        { ok: false, error: "Order cannot be cancelled after it has been dispatched." },
+        { status: 400 }
+      );
+    }
+
+    // Restore stock when transitioning into Cancelled from a non-cancelled status
+    if (nextStatus === "Cancelled" && prevStatus !== "Cancelled") {
+      const items = Array.isArray(existing.items)
+        ? (existing.items as Array<{ productId: string; variantId: string; quantity: number }>)
+        : [];
+      await adjustProductStock(env.url, env.serviceKey, items, 1);
+    }
+
+    const prevAddr = (existing.address ?? {}) as Record<string, unknown>;
+    const nextAddr = {
+      ...prevAddr,
+      ...(body.courierName !== undefined ? { _courierName: body.courierName } : {}),
+      ...(body.trackingId !== undefined ? { _trackingId: body.trackingId } : {}),
+      ...(body.trackingUrl !== undefined ? { _trackingUrl: body.trackingUrl } : {}),
+    };
+
+    const prevTimeline = Array.isArray(existing.timeline) ? existing.timeline : [];
+    const nextTimeline =
+      nextStatus !== prevStatus
+        ? [
+            ...prevTimeline,
+            {
+              status: nextStatus,
+              timestamp: new Date().toLocaleTimeString("en-IN", {
+                hour: "2-digit",
+                minute: "2-digit",
+              }),
+              note:
+                body.note ||
+                (nextStatus === "Cancelled"
+                  ? "Cancelled and stock restored"
+                  : `Order marked as ${nextStatus}`),
+            },
+          ]
+        : prevTimeline;
+
+    const patchRes = await sbFetch(
+      env.url,
+      env.serviceKey,
+      `orders?id=eq.${encodeURIComponent(orderId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: nextStatus,
+          address: nextAddr,
+          timeline: nextTimeline,
+        }),
+      }
+    );
+
+    if (!patchRes.ok) {
+      return NextResponse.json({ ok: false, error: "Failed to update order" }, { status: 500 });
+    }
+
+    return NextResponse.json({ ok: true, status: nextStatus });
+  } catch {
+    return NextResponse.json({ ok: false, error: "Invalid request" }, { status: 400 });
+  }
+}

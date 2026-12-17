@@ -122,6 +122,10 @@ export async function GET() {
           deliverySlot: o.delivery_slot,
           timeline: o.timeline ?? [],
           createdAt: String(o.created_at ?? ""),
+          sellerId: typeof addr._sellerId === "string" ? addr._sellerId : undefined,
+          courierName: typeof addr._courierName === "string" ? addr._courierName : undefined,
+          trackingId: typeof addr._trackingId === "string" ? addr._trackingId : undefined,
+          trackingUrl: typeof addr._trackingUrl === "string" ? addr._trackingUrl : undefined,
           };
         }),
         payoutLedger: (payoutLedger as Array<Record<string, unknown>>).map((p) => ({
@@ -139,7 +143,9 @@ export async function GET() {
           settledAt: p.settled_at ?? undefined,
           createdAt: String(p.created_at ?? ""),
         })),
-        reports: (reports as Array<Record<string, unknown>>).map((r) => ({
+        reports: (reports as Array<Record<string, unknown>>)
+          .filter((r) => !String(r.id ?? "").startsWith("CMP-"))
+          .map((r) => ({
           id: r.id,
           productId: r.product_id,
           productTitle: r.product_title,

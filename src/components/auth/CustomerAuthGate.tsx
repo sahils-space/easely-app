@@ -16,6 +16,10 @@ const EXEMPT_PREFIXES = [
   "/admin",
   "/seller",
   "/privacy",
+  "/privacy-policy",
+  "/terms",
+  "/refund-policy",
+  "/faqs",
 ];
 
 function GateInner({ children }: { children: React.ReactNode }) {

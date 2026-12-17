@@ -6,7 +6,7 @@ import { formatPrice } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
 
 export function PayoutsTab() {
-  const { payoutLedger, settlePayout } = useStore();
+  const { payoutLedger, orders, settlePayout } = useStore();
   const [utrInputs, setUtrInputs] = useState<Record<string, string>>({});
 
   const sellerSummary = useMemo(() => {
@@ -14,28 +14,37 @@ export function PayoutsTab() {
       string,
       {
         sellerName: string;
+        deliveredCount: number;
         gross: number;
         commission: number;
+        shipping: number;
         pending: number;
         settled: number;
       }
     >();
+    const deliveredIds = new Set(
+      orders.filter((o) => o.status === "Delivered").map((o) => o.id)
+    );
     for (const p of payoutLedger) {
       const cur = map.get(p.sellerId) ?? {
         sellerName: p.sellerName,
+        deliveredCount: 0,
         gross: 0,
         commission: 0,
+        shipping: 0,
         pending: 0,
         settled: 0,
       };
+      if (deliveredIds.has(p.orderId)) cur.deliveredCount += 1;
       cur.gross += p.grossAmount;
       cur.commission += p.platformCommission;
+      cur.shipping += p.deliveryFee;
       if (p.status === "Pending") cur.pending += p.netSellerPayout;
       else cur.settled += p.netSellerPayout;
       map.set(p.sellerId, cur);
     }
     return Array.from(map.entries());
-  }, [payoutLedger]);
+  }, [payoutLedger, orders]);
 
   return (
     <div className="space-y-6">
@@ -50,19 +59,29 @@ export function PayoutsTab() {
               {s.sellerName}
             </p>
             <div className="flex justify-between text-[#6B7280]">
-              <span>Gross Sales</span>
+              <span>Gross Sales ({s.deliveredCount} delivered)</span>
               <span className="font-bold text-[#111827]">
                 {formatPrice(s.gross)}
               </span>
             </div>
             <div className="flex justify-between text-[#2874F0]">
-              <span>Platform Profit (Commission)</span>
-              <span className="font-bold">{formatPrice(s.commission)}</span>
+              <span>Platform Commission</span>
+              <span className="font-bold">−{formatPrice(s.commission)}</span>
+            </div>
+            <div className="flex justify-between text-[#6B7280]">
+              <span>Shipping Deductions</span>
+              <span className="font-bold">−{formatPrice(s.shipping)}</span>
             </div>
             <div className="flex justify-between border-t border-[#E5E7EB] pt-2">
               <span className="font-bold text-amber-700">Pending Payout</span>
               <span className="font-extrabold text-amber-700">
                 {formatPrice(s.pending)}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="font-bold text-[#0C831F]">Paid Payout</span>
+              <span className="font-extrabold text-[#0C831F]">
+                {formatPrice(s.settled)}
               </span>
             </div>
           </div>

@@ -6,15 +6,17 @@ import {
   ArrowLeft,
   ChevronRight,
   Clock,
+  ExternalLink,
   Package,
   Phone,
   ShieldCheck,
+  Truck,
 } from "lucide-react";
 import { formatPrice } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
 
 export default function OrdersListPage() {
-  const { customer, userOrders } = useStore();
+  const { customer, userOrders, cancelOrder } = useStore();
 
   return (
     <div className="min-h-screen bg-[#F7F8FA] pb-24">
@@ -129,6 +131,27 @@ export default function OrdersListPage() {
                   </div>
                 ) : null}
 
+                {/* Courier & Tracking Info */}
+                {(order.courierName || order.trackingId) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#1E88E5]/20 bg-[#EAF2FF]/60 px-3 py-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-[#1E88E5]">
+                      <Truck className="h-3.5 w-3.5" />
+                      {order.courierName || "Courier"} • ID:{" "}
+                      <span className="font-mono">{order.trackingId}</span>
+                    </span>
+                    {order.trackingUrl && (
+                      <a
+                        href={order.trackingUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-extrabold text-[#00796B] hover:underline"
+                      >
+                        Track <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                )}
+
                 {/* Timestamp, Phone, Payment Mode */}
                 <div className="space-y-1 text-xs text-[#6B7280]">
                   <p className="font-semibold text-[#111827]">
@@ -154,17 +177,30 @@ export default function OrdersListPage() {
                   </div>
                 </div>
 
-                {/* Footer: Total + Teal View > */}
-                <div className="flex items-center justify-between border-t border-[#F3F4F6] pt-2.5">
+                {/* Footer: Total + Cancel (if not dispatched) + Teal View > */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F3F4F6] pt-2.5">
                   <p className="text-xs font-extrabold text-[#111827]">
                     Total · INR {formatPrice(order.total)}
                   </p>
-                  <Link
-                    href={`/orders/${order.id}`}
-                    className="inline-flex items-center gap-0.5 text-xs font-extrabold text-[#00796B] hover:underline"
-                  >
-                    View <ChevronRight className="h-4 w-4" />
-                  </Link>
+                  <div className="flex items-center gap-3">
+                    {["Pending", "Confirmed", "Packed", "Ready to Ship"].includes(
+                      order.status
+                    ) && (
+                      <button
+                        type="button"
+                        onClick={() => cancelOrder(order.id)}
+                        className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-600 hover:bg-red-100"
+                      >
+                        Cancel Order
+                      </button>
+                    )}
+                    <Link
+                      href={`/orders/${order.id}`}
+                      className="inline-flex items-center gap-0.5 text-xs font-extrabold text-[#00796B] hover:underline"
+                    >
+                      View <ChevronRight className="h-4 w-4" />
+                    </Link>
+                  </div>
                 </div>
               </div>
             );
