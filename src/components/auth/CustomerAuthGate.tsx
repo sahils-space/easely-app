@@ -10,16 +10,27 @@ import { CartDrawer } from "@/components/cart/CartDrawer";
 import { EaselyGoogleSignInScreen } from "@/components/auth/EaselyGoogleSignInScreen";
 import { appConfig } from "@/config/appConfig";
 
-const PROTECTED_PREFIXES = ["/checkout", "/orders", "/account"];
+const PUBLIC_EXEMPT_PREFIXES = [
+  "/login",
+  "/auth/callback",
+  "/seller",
+  "/admin",
+  "/faqs",
+  "/privacy",
+  "/privacy-policy",
+  "/terms",
+  "/refund-policy",
+];
 
 function GateInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { customer, isHydrated } = useStore();
 
-  const requiresAuth = PROTECTED_PREFIXES.some((prefix) =>
+  const isPublicExempt = PUBLIC_EXEMPT_PREFIXES.some((prefix) =>
     pathname.startsWith(prefix)
   );
+  const requiresAuth = !isPublicExempt;
 
   // Build full path so post-login redirect returns cleanly to original page
   const qs = searchParams.toString();

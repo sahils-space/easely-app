@@ -73,6 +73,7 @@ export default function CheckoutPage() {
   const [pincode, setPincode] = useState("");
   const [addrType, setAddrType] = useState<"Home" | "Work" | "Other">("Home");
   const [addrError, setAddrError] = useState<string | null>(null);
+  const [orderError, setOrderError] = useState<string | null>(null);
 
   const [deliverySlot] = useState("Fast Dispatch · Pan-India & J&K");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("COD");
@@ -261,14 +262,19 @@ export default function CheckoutPage() {
     cartTotals.subtotal - cartTotals.couponDiscount + liveDelivery.fee
   );
 
-  const finalizeOrder = () => {
-    if (!activeAddress) {
+  const finalizeOrder = (addressOverride?: Address) => {
+    const resolvedAddress = addressOverride ?? activeAddress;
+    if (!resolvedAddress) {
       setAddressDrawerOpen(true);
       setShowNewAddressForm(true);
+      setOrderError("Please enter and save your delivery address above.");
+      document
+        .getElementById("checkout-address-section")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
     const order = placeOrder({
-      address: activeAddress,
+      address: resolvedAddress,
       paymentMethod,
       deliverySlot,
     });
@@ -276,13 +282,54 @@ export default function CheckoutPage() {
   };
 
   const handlePlaceOrder = async () => {
-    if (!activeAddress) {
-      setAddressDrawerOpen(true);
-      setShowNewAddressForm(true);
-      return;
+    setOrderError(null);
+    let resolvedAddress = activeAddress;
+
+    if (!resolvedAddress) {
+      const cleanPhone = phone.trim().replace(/\D/g, "").slice(-10);
+      const cleanPin = pincode.trim();
+      const hasValidInlineForm =
+        fullName.trim().length > 0 &&
+        /^\d{10}$/.test(cleanPhone) &&
+        houseFlat.trim().length > 0 &&
+        streetArea.trim().length > 0 &&
+        town.trim().length > 0 &&
+        district.trim().length > 0 &&
+        /^\d{6}$/.test(cleanPin);
+
+      if (hasValidInlineForm) {
+        resolvedAddress = addAddress({
+          fullName: fullName.trim(),
+          phone: cleanPhone,
+          altPhone: altPhone.trim() || undefined,
+          houseFlat: houseFlat.trim(),
+          streetArea: streetArea.trim(),
+          landmark: landmark.trim() || undefined,
+          town: town.trim(),
+          district: district.trim(),
+          pincode: cleanPin,
+          type: addrType,
+        });
+        selectZoneByPincode(resolvedAddress.pincode);
+        setSelectedAddressId(resolvedAddress.id);
+        setShowNewAddressForm(false);
+        setAddressDrawerOpen(false);
+      } else {
+        setAddressDrawerOpen(true);
+        setShowNewAddressForm(true);
+        setAddrError(
+          "Please fill in your name, 10-digit phone, house/street, town, district, and 6-digit pincode."
+        );
+        setOrderError("Please complete and save your delivery address above.");
+        document
+          .getElementById("checkout-address-section")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
     }
+
     if (paymentMethod === "COD") {
-      finalizeOrder();
+      finalizeOrder(resolvedAddress);
       return;
     }
     setRzpLoading(true);
@@ -290,7 +337,10 @@ export default function CheckoutPage() {
       const rzp = await createRazorpayOrder({
         amountInRupees: liveTotal,
         receipt: `order_${Date.now()}`,
-        notes: { customer: activeAddress.fullName, phone: activeAddress.phone },
+        notes: {
+          customer: resolvedAddress.fullName,
+          phone: resolvedAddress.phone,
+        },
       });
       if (rzp.mode === "live" || rzp.mode === "live_key_only") {
         const launched = await launchLiveRazorpay({
@@ -299,15 +349,19 @@ export default function CheckoutPage() {
           amount: rzp.amount,
           name: appConfig.appName,
           description: `Order Payment (${cartTotals.itemCount} items)`,
-          prefillName: activeAddress.fullName,
-          prefillPhone: activeAddress.phone,
+          prefillName: resolvedAddress.fullName,
+          prefillPhone: resolvedAddress.phone,
           prefillEmail: customer.email,
-          onSuccess: () => finalizeOrder(),
+          onSuccess: () => finalizeOrder(resolvedAddress),
           onDismiss: () => setRzpOrder(null),
         });
         if (launched) return;
       }
       setRzpOrder({ open: true, orderId: rzp.orderId });
+    } catch {
+      setOrderError(
+        "Unable to start online payment right now. Please try again or use Cash on Delivery."
+      );
     } finally {
       setRzpLoading(false);
     }
@@ -376,7 +430,10 @@ export default function CheckoutPage() {
 
         {/* Address Selector / New Address Form */}
         {(addressDrawerOpen || !activeAddress) && (
-          <div className="rounded-2xl border border-[#F3F4F6] bg-white p-4 shadow-xs space-y-3 text-xs">
+          <div
+            id="checkout-address-section"
+            className="rounded-2xl border border-[#F3F4F6] bg-white p-4 shadow-xs space-y-3 text-xs"
+          >
             {customer.addresses.length > 0 && (
               <div className="space-y-2">
                 <p className="font-extrabold text-[#111827]">Saved Addresses</p>
@@ -745,7 +802,7 @@ export default function CheckoutPage() {
       </div>
 
       {/* Sticky Bottom Payment Sheet */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E5E7EB] bg-white px-4 py-3 shadow-2xl">
+      <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-[#E5E7EB] bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl">
         <div className="mx-auto max-w-3xl space-y-2.5">
           {/* Side-by-side Payment Cards */}
           <div className="grid grid-cols-2 gap-2.5">
@@ -793,6 +850,12 @@ export default function CheckoutPage() {
               </div>
             </button>
           </div>
+
+          {orderError && (
+            <div className="rounded-xl bg-red-50 px-3 py-2 text-[11px] font-bold text-red-600">
+              {orderError}
+            </div>
+          )}
 
           {pausedCartItems.length > 0 && (
             <div className="rounded-xl bg-red-50 px-3 py-2 text-[11px] font-bold text-red-600">
