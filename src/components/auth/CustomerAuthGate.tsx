@@ -10,24 +10,14 @@ import { CartDrawer } from "@/components/cart/CartDrawer";
 import { EaselyGoogleSignInScreen } from "@/components/auth/EaselyGoogleSignInScreen";
 import { appConfig } from "@/config/appConfig";
 
-const EXEMPT_PREFIXES = [
-  "/login",
-  "/auth/callback",
-  "/admin",
-  "/seller",
-  "/privacy",
-  "/privacy-policy",
-  "/terms",
-  "/refund-policy",
-  "/faqs",
-];
+const PROTECTED_PREFIXES = ["/checkout", "/orders", "/account"];
 
 function GateInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { customer, isHydrated } = useStore();
 
-  const isExempt = EXEMPT_PREFIXES.some((prefix) =>
+  const requiresAuth = PROTECTED_PREFIXES.some((prefix) =>
     pathname.startsWith(prefix)
   );
 
@@ -39,7 +29,7 @@ function GateInner({ children }: { children: React.ReactNode }) {
     return <main className="min-h-screen">{children}</main>;
   }
 
-  if (isExempt) {
+  if (!requiresAuth) {
     return (
       <>
         <Header />
