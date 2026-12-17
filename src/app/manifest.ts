@@ -3,13 +3,13 @@ import { appConfig } from "@/config/appConfig";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${appConfig.appName} — ${appConfig.tagline}`,
+    name: appConfig.appName,
     short_name: appConfig.shortName,
-    description: `${appConfig.appName}: ${appConfig.tagline}. Quick 15-minute groceries and deep catalog shopping.`,
+    description: `${appConfig.appName} — ${appConfig.tagline}. Shop verified local & official stores across India.`,
     start_url: "/",
     display: "standalone",
-    background_color: appConfig.theme.backgroundColor,
-    theme_color: appConfig.theme.primaryColor,
+    background_color: "#F7F8FA",
+    theme_color: "#00796B",
     orientation: "portrait",
     icons: [
       {

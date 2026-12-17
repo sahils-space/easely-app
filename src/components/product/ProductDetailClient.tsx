@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   BadgeCheck,
+  Bell,
   Box,
   CheckCircle2,
   ChevronRight,
@@ -42,6 +43,8 @@ export function ProductDetailClient({ slug }: { slug: string }) {
     customer,
     toggleWishlist,
     recordRecentlyViewed,
+    subscribedNotifyIds,
+    requestBackInStockNotify,
     getSellerById,
     userOrders,
     addProductReview,
@@ -58,6 +61,8 @@ export function ProductDetailClient({ slug }: { slug: string }) {
     () => product?.variants[0]?.id ?? ""
   );
   const [zoomOpen, setZoomOpen] = useState(false);
+  const [notifyFeedback, setNotifyFeedback] = useState<string | null>(null);
+  const [notifyLoading, setNotifyLoading] = useState(false);
   const [pinInput, setPinInput] = useState(selectedZone.pincode);
   const [pinStatus, setPinStatus] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
@@ -386,13 +391,35 @@ export function ProductDetailClient({ slug }: { slug: string }) {
             {/* Action Buttons */}
             <div className="flex flex-col gap-2.5 sm:flex-row">
               {activeVariant.stock <= 0 ? (
-                <button
-                  type="button"
-                  disabled
-                  className="flex-1 rounded-xl bg-gray-200 py-3 text-sm font-bold text-gray-500 cursor-not-allowed"
-                >
-                  Currently Out of Stock
-                </button>
+                <div className="flex flex-1 flex-col gap-1.5">
+                  <button
+                    type="button"
+                    disabled={notifyLoading || subscribedNotifyIds.includes(product.id)}
+                    onClick={async () => {
+                      setNotifyLoading(true);
+                      const res = await requestBackInStockNotify(product.id);
+                      setNotifyFeedback(res.message);
+                      setNotifyLoading(false);
+                    }}
+                    className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-extrabold transition ${
+                      subscribedNotifyIds.includes(product.id)
+                        ? "border border-[#00B14F]/30 bg-[#E6F9EE] text-[#00796B]"
+                        : "bg-[#00796B] text-white hover:bg-[#00695C]"
+                    }`}
+                  >
+                    <Bell className="h-4 w-4" />
+                    {subscribedNotifyIds.includes(product.id)
+                      ? "Notify Me Enabled ✓"
+                      : notifyLoading
+                        ? "Saving Alert..."
+                        : "Notify Me When Back in Stock"}
+                  </button>
+                  {notifyFeedback && (
+                    <p className="text-[11px] font-bold text-[#00796B]">
+                      {notifyFeedback}
+                    </p>
+                  )}
+                </div>
               ) : qtyInCart === 0 ? (
                 <button
                   type="button"

@@ -8,6 +8,7 @@ import { Footer } from "@/components/layout/Footer";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { CartDrawer } from "@/components/cart/CartDrawer";
 import { EaselyGoogleSignInScreen } from "@/components/auth/EaselyGoogleSignInScreen";
+import { PwaInstallBanner } from "@/components/pwa/PwaInstallBanner";
 import { appConfig } from "@/config/appConfig";
 
 const PUBLIC_EXEMPT_PREFIXES = [
@@ -44,6 +45,7 @@ function GateInner({ children }: { children: React.ReactNode }) {
     return (
       <>
         <Header />
+        <PwaInstallBanner />
         <main className="min-h-[70vh]">{children}</main>
         <Footer />
         <MobileBottomNav />
@@ -78,6 +80,7 @@ function GateInner({ children }: { children: React.ReactNode }) {
   return (
     <>
       <Header />
+      <PwaInstallBanner />
       <main className="min-h-[70vh]">{children}</main>
       <Footer />
       <MobileBottomNav />

@@ -23,6 +23,7 @@ import { appConfig, formatPrice } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
 import {
   ComplaintStatus,
+  Order,
   OrderComplaint,
   OrderStatus,
   Product,
@@ -65,11 +66,18 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
     upsertProduct,
     deleteProduct,
     updateOrderStatus,
+    notifyCounts,
   } = useStore();
 
   const [activeTab, setActiveTab] = useState<SellerTab>("overview");
   const [orderFilter, setOrderFilter] = useState<SellerOrderFilter>("All");
   const [inventoryQuery, setInventoryQuery] = useState("");
+  const [stockFilter, setStockFilter] = useState<
+    "all" | "low_stock" | "out_of_stock"
+  >("all");
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+  const [bulkStockValue, setBulkStockValue] = useState("20");
+  const [bulkMessage, setBulkMessage] = useState<string | null>(null);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [courierDraft, setCourierDraft] = useState("");
@@ -172,14 +180,56 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
 
   const filteredInventory = useMemo(() => {
     const q = inventoryQuery.trim().toLowerCase();
-    if (!q) return myProducts;
-    return myProducts.filter(
-      (p) =>
+    return myProducts.filter((p) => {
+      const stock = p.variants[0]?.stock ?? 0;
+      if (stockFilter === "low_stock" && !(stock > 0 && stock < 5)) return false;
+      if (stockFilter === "out_of_stock" && stock !== 0) return false;
+      if (!q) return true;
+      return (
         p.title.toLowerCase().includes(q) ||
         p.subcategory.toLowerCase().includes(q) ||
         p.variants.some((v) => v.sku?.toLowerCase().includes(q))
+      );
+    });
+  }, [myProducts, inventoryQuery, stockFilter]);
+
+  const toggleSelectProduct = (id: string) => {
+    setSelectedProductIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
-  }, [myProducts, inventoryQuery]);
+  };
+
+  const toggleSelectAllInventory = () => {
+    const visibleIds = filteredInventory.map((p) => p.id);
+    const allSelected =
+      visibleIds.length > 0 &&
+      visibleIds.every((id) => selectedProductIds.includes(id));
+    setSelectedProductIds(allSelected ? [] : visibleIds);
+  };
+
+  const applyBulkProductUpdate = (
+    updater: (p: Product) => Product,
+    msg: string
+  ) => {
+    for (const id of selectedProductIds) {
+      const prod = myProducts.find((x) => x.id === id);
+      if (prod) upsertProduct(updater(prod));
+    }
+    setBulkMessage(msg);
+    setTimeout(() => setBulkMessage(null), 2500);
+  };
+
+  const buildWhatsAppOrderUrl = (o: Order, itemCount: number) => {
+    const digits = String(o.customerPhone ?? "")
+      .replace(/\D/g, "")
+      .replace(/^0+/, "");
+    const phone10 = digits.length >= 10 ? digits.slice(-10) : digits;
+    const trackingLine = o.trackingId
+      ? `\nCourier: ${o.courierName || "Partner"} | Tracking: ${o.trackingId}${o.trackingUrl ? ` (${o.trackingUrl})` : ""}`
+      : "";
+    const text = `Hello ${o.customerName}, update from ${seller.storeName}!\nOrder ID: ${o.id}\nStatus: ${o.status}\nItems: ${itemCount} | Total: ${formatPrice(o.total)} (${o.paymentMethod})${trackingLine}\nThank you for shopping on Easely!`;
+    return `https://wa.me/91${phone10}?text=${encodeURIComponent(text)}`;
+  };
 
   const activeCommissionPct =
     seller.customCommissionPct !== undefined && seller.customCommissionPct !== null
@@ -425,6 +475,126 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
                 </div>
               </div>
 
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    { id: "all", label: `All (${myProducts.length})` },
+                    {
+                      id: "low_stock",
+                      label: `Low Stock (${myProducts.filter((p) => (p.variants[0]?.stock ?? 0) > 0 && (p.variants[0]?.stock ?? 0) < 5).length})`,
+                    },
+                    {
+                      id: "out_of_stock",
+                      label: `Out of Stock (${myProducts.filter((p) => (p.variants[0]?.stock ?? 0) === 0).length})`,
+                    },
+                  ] as const
+                ).map((pill) => (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setStockFilter(pill.id)}
+                    className={`rounded-full px-3 py-1 text-xs font-extrabold transition ${
+                      stockFilter === pill.id
+                        ? "bg-[#111827] text-white"
+                        : "border border-[#E5E7EB] bg-white text-[#4B5563] hover:bg-[#F9FAFB]"
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+                {bulkMessage && (
+                  <span className="ml-auto rounded-lg bg-[#E6F9EE] px-2.5 py-1 text-xs font-bold text-[#00796B]">
+                    {bulkMessage}
+                  </span>
+                )}
+              </div>
+
+              {selectedProductIds.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#00B14F]/30 bg-[#E6F9EE] p-3 text-xs">
+                  <span className="font-extrabold text-[#00796B]">
+                    {selectedProductIds.length} selected
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        applyBulkProductUpdate(
+                          (p) => ({ ...p, deliveryType: "free" }),
+                          "Updated selected items to Free Delivery"
+                        )
+                      }
+                      className="rounded-lg bg-[#00796B] px-2.5 py-1 font-bold text-white"
+                    >
+                      Set Free Delivery
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        applyBulkProductUpdate(
+                          (p) => ({ ...p, deliveryType: "standard" }),
+                          "Updated selected items to Standard Delivery (₹80)"
+                        )
+                      }
+                      className="rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1 font-bold text-[#111827]"
+                    >
+                      Set Standard (₹80)
+                    </button>
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        min={0}
+                        value={bulkStockValue}
+                        onChange={(e) => setBulkStockValue(e.target.value)}
+                        className="h-7 w-14 rounded-lg border border-[#E5E7EB] bg-white px-2 font-bold"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextStock = Math.max(0, Number(bulkStockValue) || 0);
+                          applyBulkProductUpdate(
+                            (p) => ({
+                              ...p,
+                              variants: p.variants.map((v) => ({
+                                ...v,
+                                stock: nextStock,
+                              })),
+                            }),
+                            `Updated stock to ${nextStock} for selected items`
+                          );
+                        }}
+                        className="rounded-lg bg-[#111827] px-2.5 py-1 font-bold text-white"
+                      >
+                        Set Stock
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        applyBulkProductUpdate(
+                          (p) => ({ ...p, isActive: true }),
+                          "Activated selected items"
+                        )
+                      }
+                      className="rounded-lg bg-[#0C831F] px-2.5 py-1 font-bold text-white"
+                    >
+                      Set Active
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        applyBulkProductUpdate(
+                          (p) => ({ ...p, isActive: false }),
+                          "Hidden selected items"
+                        )
+                      }
+                      className="rounded-lg bg-slate-600 px-2.5 py-1 font-bold text-white"
+                    >
+                      Set Hidden
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {filteredInventory.length === 0 ? (
                 <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center text-xs text-[#6B7280]">
                   No products in your catalog yet. Click{" "}
@@ -435,6 +605,20 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
                   <table className="w-full text-left text-xs">
                     <thead className="border-b border-[#E5E7EB] bg-[#F4F6F8] text-[#6B7280]">
                       <tr>
+                        <th className="p-3 w-8">
+                          <input
+                            type="checkbox"
+                            aria-label="Select all products"
+                            checked={
+                              filteredInventory.length > 0 &&
+                              filteredInventory.every((p) =>
+                                selectedProductIds.includes(p.id)
+                              )
+                            }
+                            onChange={toggleSelectAllInventory}
+                            className="h-4 w-4 accent-[#0C831F]"
+                          />
+                        </th>
                         <th className="p-3">Product</th>
                         <th className="p-3">MRP (₹)</th>
                         <th className="p-3">Selling (₹)</th>
@@ -454,8 +638,19 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
                         const fee = Math.round(((v?.price ?? 0) * pct) / 100);
                         const net =
                           (v?.price ?? 0) - fee - appConfig.shippingFeePerOrder;
+                        const stockCount = v?.stock ?? 0;
+                        const waitingCount = notifyCounts[p.id] ?? 0;
                         return (
                           <tr key={p.id}>
+                            <td className="p-3">
+                              <input
+                                type="checkbox"
+                                aria-label={`Select ${p.title}`}
+                                checked={selectedProductIds.includes(p.id)}
+                                onChange={() => toggleSelectProduct(p.id)}
+                                className="h-4 w-4 accent-[#0C831F]"
+                              />
+                            </td>
                             <td className="p-3">
                               <div className="flex items-center gap-2.5">
                                 {p.images[0] && (
@@ -533,17 +728,35 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
                               {formatPrice(net)}
                             </td>
                             <td className="p-3">
-                              <input
-                                type="number"
-                                min={0}
-                                value={v?.stock ?? 0}
-                                onChange={(e) =>
-                                  handleInlineUpdateProduct(p, {
-                                    stock: Number(e.target.value) || 0,
-                                  })
-                                }
-                                className="h-8 w-16 rounded-lg border border-[#E5E7EB] px-2 font-bold"
-                              />
+                              <div className="space-y-1">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  value={v?.stock ?? 0}
+                                  onChange={(e) =>
+                                    handleInlineUpdateProduct(p, {
+                                      stock: Number(e.target.value) || 0,
+                                    })
+                                  }
+                                  className="h-8 w-16 rounded-lg border border-[#E5E7EB] px-2 font-bold"
+                                />
+                                {stockCount === 0 ? (
+                                  <div className="flex flex-col gap-0.5">
+                                    <span className="inline-block w-fit rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-extrabold text-red-600">
+                                      Out of Stock
+                                    </span>
+                                    {waitingCount > 0 && (
+                                      <span className="text-[10px] font-bold text-[#2874F0]">
+                                        {waitingCount} shopper{waitingCount === 1 ? "" : "s"} waiting
+                                      </span>
+                                    )}
+                                  </div>
+                                ) : stockCount < 5 ? (
+                                  <span className="inline-block rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-700">
+                                    Low Stock ({stockCount} left)
+                                  </span>
+                                ) : null}
+                              </div>
                             </td>
                             <td className="p-3">
                               <button
@@ -704,6 +917,14 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
                                 </option>
                               ))}
                             </select>
+                            <a
+                              href={buildWhatsAppOrderUrl(o, sellerItems.length)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#00B14F] px-2.5 py-1 font-bold text-white hover:bg-[#009944]"
+                            >
+                              Send on WhatsApp
+                            </a>
                             <button
                               type="button"
                               onClick={() => setSelectedOrderId(o.id)}

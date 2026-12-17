@@ -94,6 +94,11 @@ interface StoreContextValue {
   removeCoupon: () => void;
   toggleWishlist: (productId: string) => void;
   recordRecentlyViewed: (productId: string) => void;
+  notifyCounts: Record<string, number>;
+  subscribedNotifyIds: string[];
+  requestBackInStockNotify: (
+    productId: string
+  ) => Promise<{ ok: boolean; message: string }>;
   recordSearch: (query: string) => void;
   loginCustomer: (
     name: string,
@@ -243,6 +248,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [snapshot, setSnapshot] = useState<StoreSnapshot>(getDefaultSnapshot);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(null);
+  const [notifyCounts, setNotifyCounts] = useState<Record<string, number>>({});
+  const [subscribedNotifyIds, setSubscribedNotifyIds] = useState<string[]>([]);
+  const syncedUserEmailRef = React.useRef<string>("");
   const [isHydrated, setIsHydrated] = useState(false);
   const [isCartOpen, setCartOpen] = useState(false);
   const [isLocationModalOpen, setLocationModalOpen] = useState(false);
@@ -312,7 +320,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                   coupons: Array.isArray(res.data.coupons)
                     ? res.data.coupons
                     : prev.coupons,
+                  platformSettings: res.data.platformSettings
+                    ? res.data.platformSettings
+                    : prev.platformSettings,
                 };
+                if (res.data.platformSettings) {
+                  savePlatformSettings(res.data.platformSettings);
+                }
                 saveStoreSnapshot(merged);
                 return merged;
               });
@@ -761,12 +775,170 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     (productId: string) => {
       updateSnapshot((prev) => {
         const filtered = prev.customer.recentlyViewed.filter((id) => id !== productId);
-        const recentlyViewed = [productId, ...filtered].slice(0, 12);
+        const recentlyViewed = [productId, ...filtered].slice(0, 10);
         return { ...prev, customer: { ...prev.customer, recentlyViewed } };
       });
     },
     [updateSnapshot]
   );
+
+  // Fetch back-in-stock Notify Me counts & user subscriptions
+  useEffect(() => {
+    if (!isHydrated) return;
+    const emailParam = snapshot.customer.isLoggedIn && snapshot.customer.email
+      ? `?email=${encodeURIComponent(snapshot.customer.email.trim().toLowerCase())}`
+      : "";
+    fetch(`/api/notify-me${emailParam}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.ok) {
+          if (res.counts) setNotifyCounts(res.counts as Record<string, number>);
+          if (Array.isArray(res.subscribedProductIds)) {
+            setSubscribedNotifyIds(res.subscribedProductIds as string[]);
+          }
+        }
+      })
+      .catch(() => undefined);
+  }, [isHydrated, snapshot.customer.isLoggedIn, snapshot.customer.email]);
+
+  const requestBackInStockNotify = useCallback(
+    async (productId: string): Promise<{ ok: boolean; message: string }> => {
+      if (!snapshot.customer.isLoggedIn || !snapshot.customer.email) {
+        return { ok: false, message: "Please sign in with Google first." };
+      }
+      try {
+        const res = await fetch("/api/notify-me", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            productId,
+            email: snapshot.customer.email.trim().toLowerCase(),
+          }),
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          count?: number;
+          error?: string;
+        };
+        if (!res.ok || !data.ok) {
+          return { ok: false, message: data.error || "Could not save alert." };
+        }
+        setSubscribedNotifyIds((prev) =>
+          prev.includes(productId) ? prev : [...prev, productId]
+        );
+        if (typeof data.count === "number") {
+          setNotifyCounts((prev) => ({ ...prev, [productId]: data.count! }));
+        }
+        return { ok: true, message: "We'll notify you when back in stock!" };
+      } catch {
+        return { ok: false, message: "Network error. Please try again." };
+      }
+    },
+    [snapshot.customer.isLoggedIn, snapshot.customer.email]
+  );
+
+  // Cross-device Cart, Wishlist & Recently Viewed sync for signed-in Google users
+  useEffect(() => {
+    if (!isHydrated) return;
+    if (!snapshot.customer.isLoggedIn || !snapshot.customer.email) {
+      syncedUserEmailRef.current = "";
+      return;
+    }
+    const email = snapshot.customer.email.trim().toLowerCase();
+    if (syncedUserEmailRef.current === email) return;
+
+    let cancelled = false;
+    fetch(`/api/user/state?email=${encodeURIComponent(email)}`, {
+      cache: "no-store",
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (cancelled || !data?.ok) return;
+        const remoteCart = Array.isArray(data.cart) ? (data.cart as CartItem[]) : [];
+        const remoteWishlist = Array.isArray(data.wishlist)
+          ? (data.wishlist as string[])
+          : [];
+        const remoteRecent = Array.isArray(data.recentlyViewed)
+          ? (data.recentlyViewed as string[])
+          : [];
+
+        if (remoteCart.length > 0) {
+          setCart((localCart) => {
+            const merged = [...remoteCart];
+            for (const lc of localCart) {
+              const idx = merged.findIndex(
+                (rc) => rc.productId === lc.productId && rc.variantId === lc.variantId
+              );
+              if (idx === -1) merged.push(lc);
+            }
+            saveCart(merged);
+            return merged;
+          });
+        }
+
+        if (remoteWishlist.length > 0 || remoteRecent.length > 0) {
+          updateSnapshot((prev) => {
+            const mergedWishlist = Array.from(
+              new Set([...remoteWishlist, ...prev.customer.wishlist])
+            );
+            const mergedRecent = Array.from(
+              new Set([...remoteRecent, ...prev.customer.recentlyViewed])
+            ).slice(0, 10);
+            return {
+              ...prev,
+              customer: {
+                ...prev.customer,
+                wishlist: mergedWishlist,
+                recentlyViewed: mergedRecent,
+              },
+            };
+          });
+        }
+        syncedUserEmailRef.current = email;
+      })
+      .catch(() => {
+        syncedUserEmailRef.current = email;
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isHydrated,
+    snapshot.customer.isLoggedIn,
+    snapshot.customer.email,
+    updateSnapshot,
+  ]);
+
+  useEffect(() => {
+    if (!isHydrated || !snapshot.customer.isLoggedIn || !snapshot.customer.email) {
+      return;
+    }
+    const email = snapshot.customer.email.trim().toLowerCase();
+    if (syncedUserEmailRef.current !== email) return;
+
+    const timer = setTimeout(() => {
+      fetch("/api/user/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          cart,
+          wishlist: snapshot.customer.wishlist,
+          recentlyViewed: snapshot.customer.recentlyViewed.slice(0, 10),
+        }),
+      }).catch(() => undefined);
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [
+    isHydrated,
+    snapshot.customer.isLoggedIn,
+    snapshot.customer.email,
+    cart,
+    snapshot.customer.wishlist,
+    snapshot.customer.recentlyViewed,
+  ]);
 
   const recordSearch = useCallback(
     (query: string) => {
@@ -1437,6 +1609,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ...patch,
         };
         savePlatformSettings(nextSettings);
+        fetch("/api/admin/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ settings: nextSettings }),
+        }).catch(() => undefined);
         return {
           ...prev,
           platformSettings: nextSettings,
@@ -1863,6 +2040,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         removeCoupon,
         toggleWishlist,
         recordRecentlyViewed,
+        notifyCounts,
+        subscribedNotifyIds,
+        requestBackInStockNotify,
         recordSearch,
         loginCustomer,
         logoutCustomer,

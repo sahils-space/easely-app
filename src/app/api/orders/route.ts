@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Order, OrderStatus, PayoutLedgerEntry, ProductVariant } from "@/types/store";
+import { Order, OrderStatus, PayoutLedgerEntry, PlatformSettings, ProductVariant } from "@/types/store";
 import { calculateDeliveryFee, DeliveryType } from "@/lib/deliveryFee";
+import { evaluateCodEligibility } from "@/lib/codRules";
 
 export const dynamic = "force-dynamic";
 
@@ -142,6 +143,24 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Fetch authoritative platformSettings (delivery + COD rules) from Supabase
+    let platformCfg: Partial<PlatformSettings> = {};
+    const cfgRes = await sbFetch(
+      env.url,
+      env.serviceKey,
+      "product_reports?id=eq.CFG-PLATFORM&select=notes"
+    );
+    if (cfgRes.ok) {
+      const cfgRows = (await cfgRes.json()) as Array<{ notes?: string }>;
+      if (cfgRows[0]?.notes) {
+        try {
+          platformCfg = JSON.parse(cfgRows[0].notes) as Partial<PlatformSettings>;
+        } catch {
+          // ignore
+        }
+      }
+    }
+
     const combinedAfterCoupon = orders.reduce(
       (sum, o) => sum + Math.max(0, Number(o.subtotal ?? 0) - Number(o.couponDiscount ?? 0)),
       0
@@ -157,13 +176,33 @@ export async function POST(req: NextRequest) {
       items: combinedItemsWithDelivery,
       subtotal: combinedAfterCoupon,
       pincode: orders[0]?.address?.pincode,
+      config: {
+        defaultDeliveryFee: platformCfg.defaultDeliveryFee,
+        freeDeliveryAbove: platformCfg.freeDeliveryAbove,
+        freeDeliveryPincodes: platformCfg.freeDeliveryPincodes,
+      },
     });
+
+    const isCodOrder = orders[0]?.paymentMethod === "COD";
+    const codCheck = evaluateCodEligibility({
+      pincode: orders[0]?.address?.pincode,
+      orderTotal: combinedAfterCoupon + serverDelivery.fee,
+      rules: platformCfg.codRules,
+    });
+    if (isCodOrder && !codCheck.eligible) {
+      return NextResponse.json(
+        { ok: false, error: codCheck.reason || "Cash on Delivery is not available for this order." },
+        { status: 400 }
+      );
+    }
+    const authoritativeCodFee = isCodOrder ? codCheck.handlingFee : 0;
 
     const dbOrders = orders.map((o, idx) => {
       const authoritativeFee = idx === 0 ? serverDelivery.fee : 0;
+      const orderCodFee = idx === 0 ? authoritativeCodFee : 0;
       const authoritativeTotal = Math.max(
         0,
-        Number(o.subtotal ?? 0) - Number(o.couponDiscount ?? 0) + authoritativeFee
+        Number(o.subtotal ?? 0) - Number(o.couponDiscount ?? 0) + authoritativeFee + orderCodFee
       );
       return {
         id: o.id,

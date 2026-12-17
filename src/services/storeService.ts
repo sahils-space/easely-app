@@ -12,6 +12,7 @@ import {
   SEED_ZONES,
 } from "@/data/seedData";
 import { appConfig } from "@/config/appConfig";
+import { DEFAULT_COD_RULES } from "@/lib/codRules";
 import { CartItem, PlatformSettings, StoreSnapshot } from "@/types/store";
 
 const STORAGE_KEY = "omnimart_store_v16";
@@ -37,6 +38,7 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
   showFlashDeals: true,
   showOfficialStores: true,
   groceriesEnabled: false,
+  codRules: DEFAULT_COD_RULES,
 };
 
 export function loadPlatformSettings(): PlatformSettings {

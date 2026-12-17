@@ -3,6 +3,8 @@ import { StoreSnapshot } from "@/types/store";
 import { isOwnerRequest } from "@/lib/adminSession";
 import { encodeSellerWarnings, mapDbSellerToClient } from "@/lib/sellerPrefsCodec";
 import { mapDbCouponToClient } from "@/lib/couponCodec";
+import { DEFAULT_PLATFORM_SETTINGS } from "@/services/storeService";
+import { DEFAULT_COD_RULES } from "@/lib/codRules";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +64,27 @@ export async function GET() {
       rptRes.ok ? rptRes.json() : [],
       cpnRes.ok ? cpnRes.json() : [],
     ]);
+
+    const rawReports = Array.isArray(reports)
+      ? (reports as Array<Record<string, unknown>>)
+      : [];
+    const cfgRow = rawReports.find((r) => String(r.id ?? "") === "CFG-PLATFORM");
+    let parsedPlatformSettings = DEFAULT_PLATFORM_SETTINGS;
+    if (cfgRow && typeof cfgRow.notes === "string") {
+      try {
+        const parsed = JSON.parse(cfgRow.notes) as Partial<typeof DEFAULT_PLATFORM_SETTINGS>;
+        parsedPlatformSettings = {
+          ...DEFAULT_PLATFORM_SETTINGS,
+          ...parsed,
+          codRules: {
+            ...DEFAULT_COD_RULES,
+            ...(parsed.codRules ?? {}),
+          },
+        };
+      } catch {
+        // fallback to defaults
+      }
+    }
 
     return NextResponse.json({
       cloudEnabled: true,
@@ -154,8 +177,16 @@ export async function GET() {
           settledAt: p.settled_at ?? undefined,
           createdAt: String(p.created_at ?? ""),
         })),
-        reports: (reports as Array<Record<string, unknown>>)
-          .filter((r) => !String(r.id ?? "").startsWith("CMP-"))
+        reports: rawReports
+          .filter((r) => {
+            const rid = String(r.id ?? "");
+            return (
+              !rid.startsWith("CMP-") &&
+              !rid.startsWith("CFG-") &&
+              !rid.startsWith("USR-") &&
+              !rid.startsWith("NTF-")
+            );
+          })
           .map((r) => ({
           id: r.id,
           productId: r.product_id,
@@ -172,6 +203,7 @@ export async function GET() {
         coupons: (coupons as Array<Record<string, unknown>>).map((c) =>
           mapDbCouponToClient(c)
         ),
+        platformSettings: parsedPlatformSettings,
       },
     });
   } catch {

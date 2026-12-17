@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
+import { DEFAULT_COD_RULES, CodMode } from "@/lib/codRules";
 import { HeroBanner } from "@/types/store";
 
 const BANNER_PRESETS = [
@@ -79,6 +80,20 @@ export function CustomizationSettingsTab() {
   const [groceriesEnabled, setGroceriesEnabled] = useState(
     Boolean(platformSettings.groceriesEnabled)
   );
+  const [codMode, setCodMode] = useState<CodMode>(
+    platformSettings.codRules?.mode ?? DEFAULT_COD_RULES.mode
+  );
+  const [trustedPincodesText, setTrustedPincodesText] = useState(
+    (platformSettings.codRules?.trustedPincodes ?? DEFAULT_COD_RULES.trustedPincodes).join(", ")
+  );
+  const [maxCodAmount, setMaxCodAmount] = useState(
+    platformSettings.codRules?.maxCodAmount
+      ? String(platformSettings.codRules.maxCodAmount)
+      : ""
+  );
+  const [codHandlingFee, setCodHandlingFee] = useState(
+    String(platformSettings.codRules?.codHandlingFee ?? 0)
+  );
   const [savedNotice, setSavedNotice] = useState(false);
 
   // Banner creation state
@@ -109,6 +124,17 @@ export function CustomizationSettingsTab() {
       showFlashDeals,
       showOfficialStores,
       groceriesEnabled,
+      codRules: {
+        mode: codMode,
+        trustedPincodes: trustedPincodesText
+          .split(/[,\s]+/)
+          .map((p) => p.trim())
+          .filter(Boolean),
+        maxCodAmount: maxCodAmount.trim()
+          ? Math.max(1, Number(maxCodAmount) || 0)
+          : null,
+        codHandlingFee: Math.max(0, Number(codHandlingFee) || 0),
+      },
     });
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 2500);
@@ -338,6 +364,83 @@ export function CustomizationSettingsTab() {
             />
             Enable Groceries Category on Storefront
           </label>
+        </div>
+
+        {/* COD Rules Panel */}
+        <div className="space-y-3 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="font-extrabold text-[#111827]">
+                Smart COD Controls by Pincode
+              </p>
+              <p className="text-[11px] text-[#6B7280]">
+                Control where Cash on Delivery is allowed and optional caps/fees.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setCodMode("all")}
+                className={`rounded-lg px-3 py-1.5 font-extrabold ${
+                  codMode === "all"
+                    ? "bg-[#0C831F] text-white"
+                    : "border border-[#E5E7EB] bg-white text-[#374151]"
+                }`}
+              >
+                Allow COD Everywhere
+              </button>
+              <button
+                type="button"
+                onClick={() => setCodMode("trusted_only")}
+                className={`rounded-lg px-3 py-1.5 font-extrabold ${
+                  codMode === "trusted_only"
+                    ? "bg-[#0C831F] text-white"
+                    : "border border-[#E5E7EB] bg-white text-[#374151]"
+                }`}
+              >
+                Trusted Pincodes Only
+              </button>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block font-bold text-[#374151]">
+                Trusted COD Pincodes
+              </label>
+              <input
+                type="text"
+                value={trustedPincodesText}
+                onChange={(e) => setTrustedPincodesText(e.target.value)}
+                placeholder="193121, 190001"
+                className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 font-bold"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-bold text-[#374151]">
+                Max COD Order Value (₹, optional)
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={maxCodAmount}
+                onChange={(e) => setMaxCodAmount(e.target.value)}
+                placeholder="No cap (e.g. 2000)"
+                className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 font-bold"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-bold text-[#374151]">
+                COD Handling Fee (₹)
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={codHandlingFee}
+                onChange={(e) => setCodHandlingFee(e.target.value)}
+                className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 font-bold"
+              />
+            </div>
+          </div>
         </div>
       </form>
 

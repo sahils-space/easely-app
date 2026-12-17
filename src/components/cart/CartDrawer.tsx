@@ -38,14 +38,20 @@ export function CartDrawer() {
 
   if (!isCartOpen) return null;
 
-  const progressPct = Math.min(
-    100,
-    Math.round(
-      ((cartTotals.freeDeliveryThreshold - cartTotals.amountToFreeDelivery) /
-        cartTotals.freeDeliveryThreshold) *
-        100
-    )
-  );
+  const progressPct =
+    cartTotals.deliveryFee === 0 || cartTotals.amountToFreeDelivery === 0
+      ? 100
+      : Math.min(
+          100,
+          Math.max(
+            0,
+            Math.round(
+              ((cartTotals.freeDeliveryThreshold + 1 - cartTotals.amountToFreeDelivery) /
+                (cartTotals.freeDeliveryThreshold + 1)) *
+                100
+            )
+          )
+        );
 
   const handleApplyCoupon = (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,23 +92,23 @@ export function CartDrawer() {
         {cartTotals.itemCount > 0 && (
           <div className="border-b border-[#E5E7EB] bg-white px-4 py-2.5">
             <p className="text-xs font-semibold text-[#111827]">
-              {cartTotals.amountToFreeDelivery === 0 ? (
-                <span className="text-[#0C831F]">
-                  🎉 Yay! You unlocked FREE delivery on this order
+              {cartTotals.deliveryFee === 0 || cartTotals.amountToFreeDelivery === 0 ? (
+                <span className="text-[#00B14F] font-extrabold">
+                  You&apos;ve unlocked FREE Delivery!
                 </span>
               ) : (
                 <>
                   Add{" "}
-                  <span className="font-bold text-[#0C831F]">
+                  <span className="font-bold text-[#00B14F]">
                     {formatPrice(cartTotals.amountToFreeDelivery)}
                   </span>{" "}
-                  more for FREE delivery
+                  more for FREE Delivery
                 </>
               )}
             </p>
-            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E5E7EB]">
+            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#E5E7EB]">
               <div
-                className="h-full rounded-full bg-[#0C831F] transition-all duration-300"
+                className="h-full rounded-full bg-[#00B14F] transition-all duration-300"
                 style={{ width: `${progressPct}%` }}
               />
             </div>

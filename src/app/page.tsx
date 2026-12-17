@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { appConfig } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
+import { Product } from "@/types/store";
 import { getSellerSlug } from "@/lib/shopWindows";
 import { CategoryStrip } from "@/components/home/CategoryStrip";
 import { HeroCarousel } from "@/components/home/HeroCarousel";
@@ -26,6 +27,7 @@ export default function HomePage() {
     isHydrated,
     platformSettings,
     userOrders,
+    customer,
   } = useStore();
   const active = visibleProducts;
 
@@ -50,6 +52,10 @@ export default function HomePage() {
       : active.slice(10, 20);
   const under199 = active.filter((p) => (p.variants[0]?.price ?? 999) <= 199);
   const topRated = [...active].sort((a, b) => b.rating - a.rating).slice(0, 10);
+  const recentlyViewedProducts = customer.recentlyViewed
+    .map((id) => active.find((p) => p.id === id))
+    .filter((p): p is Product => Boolean(p))
+    .slice(0, 10);
 
   if (!isHydrated) {
     return (
@@ -246,6 +252,15 @@ export default function HomePage() {
             href="/categories?minRating=4"
             products={topRated}
           />
+
+          {recentlyViewedProducts.length > 0 && (
+            <ProductRail
+              title="Recently Viewed"
+              subtitle="Pick up where you left off"
+              href="/categories"
+              products={recentlyViewedProducts}
+            />
+          )}
         </>
       )}
     </div>

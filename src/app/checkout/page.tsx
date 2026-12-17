@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { appConfig, formatPrice } from "@/config/appConfig";
 import { formatDeliveryReasonLabel } from "@/lib/deliveryFee";
+import { evaluateCodEligibility } from "@/lib/codRules";
 import { useStore } from "@/context/StoreContext";
 import { Address, PaymentMethod } from "@/types/store";
 import { ProductCard } from "@/components/product/ProductCard";
@@ -39,6 +40,7 @@ export default function CheckoutPage() {
     sellers,
     cartTotals,
     calculateDeliveryForPincode,
+    platformSettings,
     customer,
     zones,
     selectedZone,
@@ -257,10 +259,38 @@ export default function CheckoutPage() {
     ? pincode.trim() || activeAddress?.pincode || ""
     : activeAddress?.pincode || pincode.trim() || "";
   const liveDelivery = calculateDeliveryForPincode(effectivePincode);
-  const liveTotal = Math.max(
+  const baseTotal = Math.max(
     0,
     cartTotals.subtotal - cartTotals.couponDiscount + liveDelivery.fee
   );
+  const codCheck = evaluateCodEligibility({
+    pincode: effectivePincode,
+    orderTotal: baseTotal,
+    rules: platformSettings.codRules,
+  });
+  const codFee = paymentMethod === "COD" && codCheck.eligible ? codCheck.handlingFee : 0;
+  const liveTotal = baseTotal + codFee;
+
+  useEffect(() => {
+    if (!codCheck.eligible && paymentMethod === "COD") {
+      setPaymentMethod("UPI");
+    }
+  }, [codCheck.eligible, paymentMethod]);
+
+  const freeDeliveryProgressPct =
+    liveDelivery.fee === 0 || liveDelivery.amountToFreeDelivery === 0
+      ? 100
+      : Math.min(
+          100,
+          Math.max(
+            0,
+            Math.round(
+              ((liveDelivery.freeAbove + 1 - liveDelivery.amountToFreeDelivery) /
+                (liveDelivery.freeAbove + 1)) *
+                100
+            )
+          )
+        );
 
   const finalizeOrder = (addressOverride?: Address) => {
     const resolvedAddress = addressOverride ?? activeAddress;
@@ -737,6 +767,36 @@ export default function CheckoutPage() {
           )}
         </section>
 
+        {/* Live Free-Delivery Progress Bar */}
+        <section className="rounded-2xl border border-[#F3F4F6] bg-white p-3.5 shadow-xs">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-[#111827]">
+              {liveDelivery.fee === 0 ? (
+                <span className="text-[#00B14F]">
+                  You&apos;ve unlocked FREE Delivery!
+                </span>
+              ) : (
+                <>
+                  Add{" "}
+                  <span className="font-extrabold text-[#00B14F]">
+                    {formatPrice(liveDelivery.amountToFreeDelivery)}
+                  </span>{" "}
+                  more for FREE Delivery
+                </>
+              )}
+            </span>
+            <span className="text-[11px] font-bold text-[#6B7280]">
+              {freeDeliveryProgressPct}%
+            </span>
+          </div>
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#E5E7EB]">
+            <div
+              className="h-full rounded-full bg-[#00B14F] transition-all duration-300"
+              style={{ width: `${freeDeliveryProgressPct}%` }}
+            />
+          </div>
+        </section>
+
         {/* Bill Summary */}
         <section className="rounded-2xl border border-[#F3F4F6] bg-white p-4 shadow-xs text-xs space-y-1.5">
           <div className="flex justify-between text-[#6B7280]">
@@ -771,6 +831,14 @@ export default function CheckoutPage() {
               delivery (above {formatPrice(liveDelivery.freeAbove)}) — or FREE for
               pincode 193121
             </p>
+          )}
+          {codFee > 0 && (
+            <div className="flex justify-between text-[#6B7280]">
+              <span>COD Handling Fee</span>
+              <span className="font-bold text-[#111827]">
+                {formatPrice(codFee)}
+              </span>
+            </div>
           )}
           <div className="flex justify-between border-t border-[#F3F4F6] pt-2 text-sm font-black text-[#111827]">
             <span>To Pay</span>
@@ -808,11 +876,14 @@ export default function CheckoutPage() {
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
-              onClick={() => setPaymentMethod("COD")}
+              disabled={!codCheck.eligible}
+              onClick={() => codCheck.eligible && setPaymentMethod("COD")}
               className={`flex items-center gap-2.5 rounded-2xl border-2 p-2.5 text-left transition ${
-                paymentMethod === "COD"
-                  ? "border-[#FF9900] bg-[#FFF3E0]/50"
-                  : "border-[#F3F4F6] bg-[#F7F8FA]"
+                !codCheck.eligible
+                  ? "cursor-not-allowed border-[#E5E7EB] bg-gray-100 opacity-65"
+                  : paymentMethod === "COD"
+                    ? "border-[#FF9900] bg-[#FFF3E0]/50"
+                    : "border-[#F3F4F6] bg-[#F7F8FA]"
               }`}
             >
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-[#D97706] shadow-xs">
@@ -823,7 +894,11 @@ export default function CheckoutPage() {
                   Cash on Delivery
                 </p>
                 <p className="truncate text-[10px] text-[#6B7280]">
-                  Pay at your door
+                  {!codCheck.eligible
+                    ? codCheck.reason
+                    : codCheck.handlingFee > 0
+                      ? `+ ${formatPrice(codCheck.handlingFee)} COD fee`
+                      : "Pay at your door"}
                 </p>
               </div>
             </button>

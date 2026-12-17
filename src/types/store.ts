@@ -1,4 +1,5 @@
 import type { DeliveryReason, DeliveryType } from "@/lib/deliveryFee";
+import type { CodRules } from "@/lib/codRules";
 
 export type CategorySlug =
   | "groceries"
@@ -279,6 +280,7 @@ export interface Order {
   couponDiscount: number;
   deliveryFee: number;
   deliveryReason?: DeliveryReason;
+  codHandlingFee?: number;
   total: number;
   paymentMethod: PaymentMethod;
   paymentStatus: "Paid" | "Pending";
@@ -359,6 +361,7 @@ export interface PlatformSettings {
   showFlashDeals: boolean;
   showOfficialStores: boolean;
   groceriesEnabled?: boolean;
+  codRules?: CodRules;
 }
 
 export interface StoreSnapshot {
