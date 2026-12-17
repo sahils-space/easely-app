@@ -12,10 +12,13 @@ import {
   LogOut,
   MapPin,
   MessageSquareWarning,
+  Monitor,
+  Moon,
   Package,
   RotateCcw,
   Share2,
   Store,
+  Sun,
   User,
 } from "lucide-react";
 import { appConfig, formatPrice } from "@/config/appConfig";
@@ -47,6 +50,33 @@ export default function AccountPage() {
   const [cmpImageUrl, setCmpImageUrl] = useState("");
   const [cmpSubmitting, setCmpSubmitting] = useState(false);
   const [cmpFeedback, setCmpFeedback] = useState<string | null>(null);
+  const [themeMode, setThemeMode] = useState<"light" | "dark" | "system">("light");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("easely_theme_v1");
+      if (saved === "dark" || saved === "system" || saved === "light") {
+        setThemeMode(saved);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const applyTheme = (mode: "light" | "dark" | "system") => {
+    setThemeMode(mode);
+    try {
+      localStorage.setItem("easely_theme_v1", mode);
+    } catch {
+      // ignore
+    }
+    const isDark =
+      mode === "dark" ||
+      (mode === "system" &&
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.classList.toggle("dark", isDark);
+  };
 
   useEffect(() => {
     if (!customer.isLoggedIn || !customer.email) return;
@@ -356,6 +386,41 @@ export default function AccountPage() {
                 </span>
                 <ChevronRight className="h-4 w-4 text-[#00796B]" />
               </Link>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5">
+                <span className="inline-flex items-center gap-3 font-bold text-[#111827]">
+                  {themeMode === "dark" ? (
+                    <Moon className="h-4 w-4 text-[#00B14F]" />
+                  ) : themeMode === "system" ? (
+                    <Monitor className="h-4 w-4 text-[#00796B]" />
+                  ) : (
+                    <Sun className="h-4 w-4 text-[#F59E0B]" />
+                  )}
+                  Appearance
+                </span>
+                <div className="inline-flex rounded-xl border border-[#E5E7EB] bg-[#F7F8FA] p-0.5 text-[11px] font-extrabold">
+                  {(
+                    [
+                      { id: "light", label: "Light" },
+                      { id: "dark", label: "Dark" },
+                      { id: "system", label: "System" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => applyTheme(opt.id)}
+                      className={`rounded-lg px-2.5 py-1 transition ${
+                        themeMode === opt.id
+                          ? "bg-[#00796B] text-white shadow-xs"
+                          : "text-[#6B7280] hover:text-[#111827]"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
             {/* Active Section Content */}

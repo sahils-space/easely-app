@@ -63,6 +63,7 @@ export function ProductDetailClient({ slug }: { slug: string }) {
   const [zoomOpen, setZoomOpen] = useState(false);
   const [notifyFeedback, setNotifyFeedback] = useState<string | null>(null);
   const [notifyLoading, setNotifyLoading] = useState(false);
+  const swipeStartXRef = React.useRef<number | null>(null);
   const [pinInput, setPinInput] = useState(selectedZone.pincode);
   const [pinStatus, setPinStatus] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
@@ -200,6 +201,22 @@ export function ProductDetailClient({ slug }: { slug: string }) {
             }}
             onPointerUp={() => setIsDragging(false)}
             onPointerLeave={() => setIsDragging(false)}
+            onTouchStart={(e) => {
+              if (is3dMode || product.images.length <= 1) return;
+              swipeStartXRef.current = e.touches[0]?.clientX ?? null;
+            }}
+            onTouchEnd={(e) => {
+              if (is3dMode || product.images.length <= 1 || swipeStartXRef.current === null) return;
+              const dx = (e.changedTouches[0]?.clientX ?? 0) - swipeStartXRef.current;
+              swipeStartXRef.current = null;
+              if (Math.abs(dx) > 40) {
+                setSelectedImageIdx((prev) =>
+                  dx < 0
+                    ? (prev + 1) % product.images.length
+                    : (prev - 1 + product.images.length) % product.images.length
+                );
+              }
+            }}
             className={`relative aspect-square overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white ${
               is3dMode ? "cursor-grab active:cursor-grabbing touch-none bg-gradient-to-br from-[#F8FAFC] to-[#EFF6FF]" : ""
             }`}
@@ -254,6 +271,24 @@ export function ProductDetailClient({ slug }: { slug: string }) {
               <ZoomIn className="h-3.5 w-3.5" />
               Zoom
             </button>
+
+            {product.images.length > 1 && (
+              <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/30 px-2.5 py-1 backdrop-blur-xs">
+                {product.images.map((_, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    aria-label={`View image ${idx + 1}`}
+                    onClick={() => setSelectedImageIdx(idx)}
+                    className={`h-1.5 rounded-full transition-all ${
+                      selectedImageIdx === idx
+                        ? "w-4 bg-white"
+                        : "w-1.5 bg-white/60"
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex gap-2 overflow-x-auto pb-1">

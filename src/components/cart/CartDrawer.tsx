@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -35,6 +35,8 @@ export function CartDrawer() {
 
   const [couponInput, setCouponInput] = useState("");
   const [couponMsg, setCouponMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [dragOffsetX, setDragOffsetX] = useState(0);
+  const touchStartXRef = useRef<number | null>(null);
 
   if (!isCartOpen) return null;
 
@@ -62,9 +64,32 @@ export function CartDrawer() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-xs">
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-xs"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) setCartOpen(false);
+      }}
+    >
       <div
-        className="flex h-full w-full max-w-md flex-col bg-[#F4F6F8] shadow-2xl"
+        onTouchStart={(e) => {
+          touchStartXRef.current = e.touches[0]?.clientX ?? null;
+        }}
+        onTouchMove={(e) => {
+          if (touchStartXRef.current === null) return;
+          const dx = (e.touches[0]?.clientX ?? 0) - touchStartXRef.current;
+          if (dx > 0) setDragOffsetX(dx);
+        }}
+        onTouchEnd={() => {
+          if (dragOffsetX > 90) {
+            setCartOpen(false);
+          }
+          setDragOffsetX(0);
+          touchStartXRef.current = null;
+        }}
+        style={{
+          transform: dragOffsetX > 0 ? `translateX(${dragOffsetX}px)` : undefined,
+        }}
+        className="animate-slide-up flex h-full w-full max-w-md flex-col bg-[#F4F6F8] shadow-2xl transition-transform duration-150"
         role="dialog"
         aria-label="Shopping Cart"
       >

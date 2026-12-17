@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { formatPrice } from "@/config/appConfig";
 import {
   ArrowRight,
   Grid2X2,
@@ -32,6 +33,15 @@ export function MobileBottomNav() {
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [promoMsg, setPromoMsg] = useState<string | null>(null);
+  const [badgePopKey, setBadgePopKey] = useState(0);
+  const prevCountRef = useRef(cartTotals.itemCount);
+
+  useEffect(() => {
+    if (cartTotals.itemCount > prevCountRef.current) {
+      setBadgePopKey((k) => k + 1);
+    }
+    prevCountRef.current = cartTotals.itemCount;
+  }, [cartTotals.itemCount]);
 
   // Hide floating customer controls inside /admin, /seller, and /checkout
   if (
@@ -92,7 +102,10 @@ export function MobileBottomNav() {
               className="relative flex h-12 w-12 items-center justify-center rounded-full bg-[#00B14F] text-white shadow-lg shadow-[#00B14F]/30 transition hover:bg-[#009944] active:scale-95"
             >
               <ShoppingBag className="h-5 w-5" />
-              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#111827] px-1 text-[10px] font-extrabold text-white ring-2 ring-white">
+              <span
+                key={badgePopKey}
+                className="animate-badge-pop absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#111827] px-1 text-[10px] font-extrabold text-white ring-2 ring-white"
+              >
                 {cartTotals.itemCount}
               </span>
             </button>
@@ -112,6 +125,29 @@ export function MobileBottomNav() {
           )}
         </div>
       </div>
+
+      {/* Floating Emerald Mini-Cart Bar */}
+      {cartTotals.itemCount > 0 && (
+        <div
+          className={`no-print pointer-events-none fixed left-0 right-0 z-30 flex justify-center px-4 ${
+            activeCoupon ? "bottom-24" : "bottom-16"
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            className="animate-slide-up pointer-events-auto flex items-center gap-2.5 rounded-full bg-[#00796B] px-4 py-2 text-xs font-extrabold text-white shadow-lg shadow-[#00796B]/30 transition hover:bg-[#00695C] active:scale-95"
+          >
+            <ShoppingBag className="h-3.5 w-3.5" />
+            <span>
+              View Cart · {cartTotals.itemCount} item
+              {cartTotals.itemCount === 1 ? "" : "s"} ·{" "}
+              {formatPrice(cartTotals.total)}
+            </span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Sticky Light-Mint (#E6F9EE) Bottom Promo Bar */}
       {activeCoupon && (

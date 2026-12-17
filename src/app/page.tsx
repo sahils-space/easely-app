@@ -61,10 +61,19 @@ export default function HomePage() {
     return (
       <div className="mx-auto max-w-7xl space-y-5 px-3 py-5 sm:px-6">
         <div className="grid grid-cols-2 gap-3">
-          <div className="h-24 animate-pulse rounded-2xl bg-gray-200" />
-          <div className="h-24 animate-pulse rounded-2xl bg-gray-200" />
+          <div className="h-24 rounded-2xl shimmer-skeleton" />
+          <div className="h-24 rounded-2xl shimmer-skeleton" />
         </div>
-        <div className="h-44 animate-pulse rounded-2xl bg-gray-200" />
+        <div className="h-44 rounded-2xl shimmer-skeleton" />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="space-y-2 rounded-2xl border border-[#F3F4F6] bg-white p-2.5">
+              <div className="aspect-square w-full rounded-xl shimmer-skeleton" />
+              <div className="h-3 w-3/4 rounded-md shimmer-skeleton" />
+              <div className="h-3 w-1/2 rounded-md shimmer-skeleton" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import {
@@ -31,6 +31,14 @@ export default function OrderTrackingPage() {
   const searchParams = useSearchParams();
   const isNewlyPlaced = searchParams.get("placed") === "1";
   const { orders, customer, cancelOrder } = useStore();
+  const [showConfetti, setShowConfetti] = useState(isNewlyPlaced);
+
+  useEffect(() => {
+    if (!isNewlyPlaced) return;
+    setShowConfetti(true);
+    const t = setTimeout(() => setShowConfetti(false), 2200);
+    return () => clearTimeout(t);
+  }, [isNewlyPlaced]);
 
   const rawOrder = orders.find((o) => o.id === params.id);
   const order = ordersService.canViewOrder(rawOrder, customer)
@@ -58,21 +66,67 @@ export default function OrderTrackingPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-5 px-3 py-5 sm:px-6">
       {isNewlyPlaced && (
-        <div className="no-print flex items-center gap-3 rounded-2xl border border-[#0C831F]/30 bg-[#ECFDF5] p-4">
-          <CheckCircle2 className="h-7 w-7 shrink-0 text-[#0C831F]" />
-          <div>
-            <h1 className="text-base font-extrabold text-[#111827]">
-              Order Confirmed! ({order.id})
-            </h1>
-            <p className="text-xs text-[#0C831F] font-semibold">
-              Estimated arrival: {order.etaText} • {order.deliverySlot}
-            </p>
+        <div className="no-print relative overflow-hidden rounded-2xl border border-[#00B14F]/30 bg-gradient-to-br from-[#E6F9EE] to-white p-5 shadow-sm">
+          {showConfetti && (
+            <div className="pointer-events-none absolute inset-0 overflow-hidden">
+              {[
+                { left: "10%", color: "#00B14F", delay: "0ms" },
+                { left: "24%", color: "#1E88E5", delay: "120ms" },
+                { left: "38%", color: "#FF9900", delay: "60ms" },
+                { left: "54%", color: "#00796B", delay: "180ms" },
+                { left: "70%", color: "#EC4899", delay: "90ms" },
+                { left: "86%", color: "#00B14F", delay: "150ms" },
+              ].map((c, idx) => (
+                <span
+                  key={idx}
+                  style={{
+                    left: c.left,
+                    backgroundColor: c.color,
+                    animationDelay: c.delay,
+                  }}
+                  className="animate-confetti absolute top-1 h-2.5 w-2.5 rounded-xs"
+                />
+              ))}
+            </div>
+          )}
+
+          <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="animate-badge-pop flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#00B14F] text-white shadow-md shadow-[#00B14F]/30">
+                <CheckCircle2 className="h-6 w-6" />
+              </span>
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#00796B]">
+                  Order Confirmed
+                </p>
+                <h1 className="text-lg font-black text-[#111827]">
+                  Thank you! Order {order.id}
+                </h1>
+                <p className="mt-0.5 text-xs font-semibold text-[#4B5563]">
+                  {order.etaText} • Confirmed → Packed → Dispatched → Delivered
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <a
+                href="#order-timeline"
+                className="rounded-xl bg-[#00796B] px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-[#00695C]"
+              >
+                Track Order
+              </a>
+              <Link
+                href="/"
+                className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-extrabold text-[#111827] hover:bg-[#F7F8FA]"
+              >
+                Continue Shopping
+              </Link>
+            </div>
           </div>
         </div>
       )}
 
       {/* Tracking Timeline */}
-      <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+      <div id="order-timeline" className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-4">
           <div>
             <p className="text-xs font-bold text-[#6B7280]">ORDER ID</p>

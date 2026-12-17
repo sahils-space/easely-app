@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { appConfig } from "@/config/appConfig";
+import { triggerHaptic } from "@/lib/haptics";
 import {
   calculateDeliveryFee,
   DeliveryFeeResult,
@@ -649,6 +650,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addToCart = useCallback((productId: string, variantId: string, qty = 1) => {
+    triggerHaptic(10);
     setCart((prev) => {
       const idx = prev.findIndex(
         (i) => i.productId === productId && i.variantId === variantId
@@ -760,6 +762,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const toggleWishlist = useCallback(
     (productId: string) => {
+      triggerHaptic(10);
       updateSnapshot((prev) => {
         const exists = prev.customer.wishlist.includes(productId);
         const wishlist = exists
@@ -1109,6 +1112,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         : `guest:${address.phone || randomNum}`;
 
       const deliveryCalc = calculateDeliveryForPincode(address.pincode);
+      triggerHaptic(15);
       const order: Order = {
         id: orderId,
         customerId: ownerUserId,

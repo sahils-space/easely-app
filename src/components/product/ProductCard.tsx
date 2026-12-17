@@ -59,20 +59,22 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
 
   return (
     <div
-      className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#F3F4F6] bg-white shadow-xs transition hover:shadow-md ${
+      className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#F3F4F6] bg-white shadow-xs transition duration-200 hover:shadow-md active:scale-[0.98] ${
         compact ? "w-40 shrink-0 sm:w-48" : "w-full"
       }`}
     >
       {/* Product Image + Floating Badges + Bottom-Right Green Quick-Add */}
       <div className="relative aspect-square w-full overflow-hidden rounded-t-2xl bg-[#F7F8FA]">
-        <Link href={`/product/${product.slug}`} className="block h-full w-full">
+        <Link href={`/product/${product.slug}`} prefetch={true} className="block h-full w-full">
           <img
             src={product.images[0]}
             alt={product.title}
+            loading="lazy"
+            decoding="async"
             onError={(e) => {
               e.currentTarget.src = "/images/products/kashmiri-red-apples.jpg";
             }}
-            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         </Link>
 

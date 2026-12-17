@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -28,8 +29,15 @@ import { ProductCard } from "@/components/product/ProductCard";
 import {
   createRazorpayOrder,
   launchLiveRazorpay,
-  RazorpayCheckoutModal,
 } from "@/components/payments/RazorpayCheckoutModal";
+
+const RazorpayCheckoutModal = dynamic(
+  () =>
+    import("@/components/payments/RazorpayCheckoutModal").then(
+      (m) => m.RazorpayCheckoutModal
+    ),
+  { ssr: false }
+);
 
 export default function CheckoutPage() {
   const router = useRouter();
