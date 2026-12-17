@@ -3,6 +3,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { appConfig } from "@/config/appConfig";
 import {
+  calculateDeliveryFee,
+  DeliveryFeeResult,
+  DeliveryReason,
+} from "@/lib/deliveryFee";
+import {
   DEFAULT_PLATFORM_SETTINGS,
   getDefaultSnapshot,
   loadAppliedCoupon,
@@ -45,6 +50,7 @@ interface CartTotals {
   productDiscount: number;
   couponDiscount: number;
   deliveryFee: number;
+  deliveryReason: DeliveryReason;
   total: number;
   freeDeliveryThreshold: number;
   amountToFreeDelivery: number;
@@ -70,6 +76,7 @@ interface StoreContextValue {
   selectedZone: DeliveryZone;
   cart: CartItem[];
   cartTotals: CartTotals;
+  calculateDeliveryForPincode: (pincode?: string) => DeliveryFeeResult;
   appliedCoupon: Coupon | null;
   isCartOpen: boolean;
   isLocationModalOpen: boolean;
@@ -421,8 +428,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         state: "",
         deliveryType: "quick",
         etaText: "Fast Dispatch Available",
-        deliveryFee: appConfig.defaultDeliveryFee,
-        freeAbove: appConfig.freeDeliveryThreshold,
+        deliveryFee: platformSettings.defaultDeliveryFee ?? appConfig.defaultDeliveryFee,
+        freeAbove: platformSettings.freeDeliveryAbove ?? appConfig.freeDeliveryThreshold,
         codEnabled: true,
         isServiceable: true,
       }
@@ -488,11 +495,44 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    const freeThreshold = selectedZone?.freeAbove ?? appConfig.freeDeliveryThreshold;
-    const baseDeliveryFee = selectedZone?.deliveryFee ?? appConfig.defaultDeliveryFee;
     const afterCoupon = Math.max(0, subtotal - couponDiscount);
-    const deliveryFee =
-      itemCount === 0 || afterCoupon >= freeThreshold ? 0 : baseDeliveryFee;
+    const cartItemsForFee = cart
+      .map((item) => {
+        const product = visibleProducts.find((p) => p.id === item.productId);
+        const variant = product?.variants.find((v) => v.id === item.variantId);
+        if (!product || !variant) return null;
+        return {
+          deliveryType: product.deliveryType ?? ("standard" as const),
+          price: variant.price,
+          quantity: item.quantity,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+    const deliveryCalc =
+      itemCount === 0
+        ? {
+            fee: 0,
+            reason: "standard_80" as DeliveryReason,
+            isFree: true,
+            amountToFreeDelivery: 0,
+            defaultFee:
+              platformSettings.defaultDeliveryFee ?? appConfig.defaultDeliveryFee,
+            freeAbove:
+              platformSettings.freeDeliveryAbove ?? appConfig.freeDeliveryThreshold,
+            matchedPincode: null,
+          }
+        : calculateDeliveryFee({
+            items: cartItemsForFee,
+            subtotal: afterCoupon,
+            config: {
+              defaultDeliveryFee:
+                platformSettings.defaultDeliveryFee ?? appConfig.defaultDeliveryFee,
+              freeDeliveryAbove:
+                platformSettings.freeDeliveryAbove ?? appConfig.freeDeliveryThreshold,
+              freeDeliveryPincodes: platformSettings.freeDeliveryPincodes,
+            },
+          });
 
     return {
       itemCount,
@@ -500,13 +540,78 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       subtotal,
       productDiscount,
       couponDiscount,
-      deliveryFee,
-      total: afterCoupon + deliveryFee,
-      freeDeliveryThreshold: freeThreshold,
-      amountToFreeDelivery: Math.max(0, freeThreshold - afterCoupon),
+      deliveryFee: deliveryCalc.fee,
+      deliveryReason: deliveryCalc.reason,
+      total: afterCoupon + deliveryCalc.fee,
+      freeDeliveryThreshold: deliveryCalc.freeAbove,
+      amountToFreeDelivery: deliveryCalc.amountToFreeDelivery,
       meetsMinOrder: subtotal >= (platformSettings.minOrderAmount ?? appConfig.minOrderAmount),
     };
-  }, [cart, visibleProducts, appliedCoupon, selectedZone, platformSettings.minOrderAmount]);
+  }, [
+    cart,
+    visibleProducts,
+    appliedCoupon,
+    platformSettings.defaultDeliveryFee,
+    platformSettings.freeDeliveryAbove,
+    platformSettings.freeDeliveryPincodes,
+    platformSettings.minOrderAmount,
+  ]);
+
+  const calculateDeliveryForPincode = useCallback(
+    (pincode?: string): DeliveryFeeResult => {
+      const cartItemsForFee = cart
+        .map((item) => {
+          const product = visibleProducts.find((p) => p.id === item.productId);
+          const variant = product?.variants.find((v) => v.id === item.variantId);
+          if (!product || !variant) return null;
+          return {
+            deliveryType: product.deliveryType ?? ("standard" as const),
+            price: variant.price,
+            quantity: item.quantity,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+      const afterCoupon = Math.max(
+        0,
+        cartTotals.subtotal - cartTotals.couponDiscount
+      );
+      if (cartItemsForFee.length === 0) {
+        return {
+          fee: 0,
+          reason: "standard_80",
+          isFree: true,
+          amountToFreeDelivery: 0,
+          defaultFee:
+            platformSettings.defaultDeliveryFee ?? appConfig.defaultDeliveryFee,
+          freeAbove:
+            platformSettings.freeDeliveryAbove ?? appConfig.freeDeliveryThreshold,
+          matchedPincode: null,
+        };
+      }
+      return calculateDeliveryFee({
+        items: cartItemsForFee,
+        subtotal: afterCoupon,
+        pincode,
+        config: {
+          defaultDeliveryFee:
+            platformSettings.defaultDeliveryFee ?? appConfig.defaultDeliveryFee,
+          freeDeliveryAbove:
+            platformSettings.freeDeliveryAbove ?? appConfig.freeDeliveryThreshold,
+          freeDeliveryPincodes: platformSettings.freeDeliveryPincodes,
+        },
+      });
+    },
+    [
+      cart,
+      visibleProducts,
+      cartTotals.subtotal,
+      cartTotals.couponDiscount,
+      platformSettings.defaultDeliveryFee,
+      platformSettings.freeDeliveryAbove,
+      platformSettings.freeDeliveryPincodes,
+    ]
+  );
 
   const selectZone = useCallback(
     (zoneId: string) => {
@@ -831,6 +936,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ? snapshot.customer.id
         : `guest:${address.phone || randomNum}`;
 
+      const deliveryCalc = calculateDeliveryForPincode(address.pincode);
       const order: Order = {
         id: orderId,
         customerId: ownerUserId,
@@ -844,8 +950,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         productDiscount: cartTotals.productDiscount,
         couponCode: appliedCoupon?.code,
         couponDiscount: cartTotals.couponDiscount,
-        deliveryFee: cartTotals.deliveryFee,
-        total: cartTotals.total,
+        deliveryFee: deliveryCalc.fee,
+        deliveryReason: deliveryCalc.reason,
+        total: Math.max(
+          0,
+          cartTotals.subtotal - cartTotals.couponDiscount + deliveryCalc.fee
+        ),
         paymentMethod,
         paymentStatus: paymentMethod === "COD" ? "Pending" : "Paid",
         status: "Pending",
@@ -899,7 +1009,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             : !appliedCoupon?.sellerId && idx === 0
               ? cartTotals.couponDiscount
               : 0;
-        const sellerDeliveryFee = idx === 0 ? cartTotals.deliveryFee : 0;
+        const sellerDeliveryFee = idx === 0 ? deliveryCalc.fee : 0;
         const sellerProductDiscount = sellerItems.reduce(
           (s, i) => s + Math.max(0, i.mrp - i.price) * i.quantity,
           0
@@ -918,6 +1028,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           couponCode: sellerCouponDiscount > 0 ? appliedCoupon?.code : undefined,
           couponDiscount: sellerCouponDiscount,
           deliveryFee: sellerDeliveryFee,
+          deliveryReason: deliveryCalc.reason,
           total: Math.max(0, sums.gross - sellerCouponDiscount + sellerDeliveryFee),
           paymentMethod,
           paymentStatus: paymentMethod === "COD" ? "Pending" : "Paid",
@@ -1032,6 +1143,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       snapshot.products,
       snapshot.customer.id,
       cartTotals,
+      calculateDeliveryForPincode,
       appliedCoupon,
       selectedZone.etaText,
       updateSnapshot,
@@ -1733,6 +1845,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         selectedZone,
         cart,
         cartTotals,
+        calculateDeliveryForPincode,
         appliedCoupon,
         isCartOpen,
         isLocationModalOpen,

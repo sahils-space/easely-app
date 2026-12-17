@@ -13,6 +13,10 @@ const FAQS = [
     a: "Verified sellers on Easely process and dispatch orders quickly across Jammu & Kashmir and pan-India, providing courier tracking details as soon as your package is shipped.",
   },
   {
+    q: "What are the delivery charges on Easely?",
+    a: "Standard delivery is ₹80 per order. Delivery is automatically FREE on orders above ₹1,299, on products marked Free Delivery by the seller, and for all orders shipped to pincode 193121.",
+  },
+  {
     q: "What payment methods are accepted?",
     a: "We accept Cash on Delivery (COD) as well as secure Online Payments (UPI, Credit/Debit Cards, Netbanking, and Wallets) powered by Razorpay.",
   },

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Order, OrderStatus, PayoutLedgerEntry, ProductVariant } from "@/types/store";
+import { calculateDeliveryFee, DeliveryType } from "@/lib/deliveryFee";
 
 export const dynamic = "force-dynamic";
 
@@ -117,34 +118,83 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: stockRes.error }, { status: 409 });
     }
 
-    const dbOrders = orders.map((o) => ({
-      id: o.id,
-      customer_id: o.customerUserId || o.customerId || "guest",
-      customer_name: o.customerName,
-      customer_phone: o.customerPhone,
-      address: {
-        ...o.address,
-        ...(o.customerEmail ? { _customerEmail: o.customerEmail.toLowerCase() } : {}),
-        ...(o.sellerId ? { _sellerId: o.sellerId } : {}),
-        ...(o.courierName ? { _courierName: o.courierName } : {}),
-        ...(o.trackingId ? { _trackingId: o.trackingId } : {}),
-        ...(o.trackingUrl ? { _trackingUrl: o.trackingUrl } : {}),
-      },
-      items: o.items,
-      subtotal: o.subtotal,
-      product_discount: o.productDiscount,
-      coupon_code: o.couponCode ?? null,
-      coupon_discount: o.couponDiscount,
-      delivery_fee: o.deliveryFee,
-      total: o.total,
-      payment_method: o.paymentMethod,
-      payment_status: o.paymentStatus,
-      status: o.status,
-      eta_text: o.etaText,
-      delivery_slot: o.deliverySlot,
-      timeline: o.timeline,
-      created_at: o.createdAt,
-    }));
+    // Fetch authoritative product deliveryType from Supabase
+    const uniqueProductIds = Array.from(new Set(allItems.map((i) => i.productId)));
+    const deliveryTypeMap = new Map<string, DeliveryType>();
+    if (uniqueProductIds.length > 0) {
+      const idFilter = uniqueProductIds.map((id) => `"${id.replace(/"/g, "")}"`).join(",");
+      const prodRes = await sbFetch(
+        env.url,
+        env.serviceKey,
+        `products?id=in.(${encodeURIComponent(idFilter)})&select=id,specs`
+      );
+      if (prodRes.ok) {
+        const prodRows = (await prodRes.json()) as Array<{
+          id: string;
+          specs?: Record<string, string> | null;
+        }>;
+        for (const row of prodRows) {
+          deliveryTypeMap.set(
+            row.id,
+            row.specs?._deliveryType === "free" ? "free" : "standard"
+          );
+        }
+      }
+    }
+
+    const combinedAfterCoupon = orders.reduce(
+      (sum, o) => sum + Math.max(0, Number(o.subtotal ?? 0) - Number(o.couponDiscount ?? 0)),
+      0
+    );
+    const combinedItemsWithDelivery = orders.flatMap((o) =>
+      o.items.map((item) => ({
+        deliveryType: deliveryTypeMap.get(item.productId) ?? ("standard" as DeliveryType),
+        price: item.price,
+        quantity: item.quantity,
+      }))
+    );
+    const serverDelivery = calculateDeliveryFee({
+      items: combinedItemsWithDelivery,
+      subtotal: combinedAfterCoupon,
+      pincode: orders[0]?.address?.pincode,
+    });
+
+    const dbOrders = orders.map((o, idx) => {
+      const authoritativeFee = idx === 0 ? serverDelivery.fee : 0;
+      const authoritativeTotal = Math.max(
+        0,
+        Number(o.subtotal ?? 0) - Number(o.couponDiscount ?? 0) + authoritativeFee
+      );
+      return {
+        id: o.id,
+        customer_id: o.customerUserId || o.customerId || "guest",
+        customer_name: o.customerName,
+        customer_phone: o.customerPhone,
+        address: {
+          ...o.address,
+          ...(o.customerEmail ? { _customerEmail: o.customerEmail.toLowerCase() } : {}),
+          ...(o.sellerId ? { _sellerId: o.sellerId } : {}),
+          ...(o.courierName ? { _courierName: o.courierName } : {}),
+          ...(o.trackingId ? { _trackingId: o.trackingId } : {}),
+          ...(o.trackingUrl ? { _trackingUrl: o.trackingUrl } : {}),
+          _deliveryReason: serverDelivery.reason,
+        },
+        items: o.items,
+        subtotal: o.subtotal,
+        product_discount: o.productDiscount,
+        coupon_code: o.couponCode ?? null,
+        coupon_discount: o.couponDiscount,
+        delivery_fee: authoritativeFee,
+        total: authoritativeTotal,
+        payment_method: o.paymentMethod,
+        payment_status: o.paymentStatus,
+        status: o.status,
+        eta_text: o.etaText,
+        delivery_slot: o.deliverySlot,
+        timeline: o.timeline,
+        created_at: o.createdAt,
+      };
+    });
 
     const ordRes = await sbFetch(env.url, env.serviceKey, "orders?on_conflict=id", {
       method: "POST",

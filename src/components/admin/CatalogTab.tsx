@@ -32,6 +32,7 @@ export function CatalogTab() {
   const [stock, setStock] = useState("25");
   const [description, setDescription] = useState("");
   const [imageUrl, setImageUrl] = useState("");
+  const [deliveryType, setDeliveryType] = useState<"free" | "standard">("standard");
 
   const filtered = products.filter((p) => {
     const q = search.trim().toLowerCase();
@@ -63,6 +64,7 @@ export function CatalogTab() {
       reviews: [],
       tags: ["trending"],
       quickDelivery: true,
+      deliveryType: "standard",
       isActive: true,
       createdAt: new Date().toISOString().slice(0, 10),
     });
@@ -76,6 +78,7 @@ export function CatalogTab() {
     setStock("30");
     setDescription("");
     setImageUrl("");
+    setDeliveryType("standard");
   };
 
   const openEdit = (p: Product) => {
@@ -91,6 +94,7 @@ export function CatalogTab() {
     setStock(String(p.variants[0]?.stock ?? 0));
     setDescription(p.description);
     setImageUrl(p.images[0] ?? "");
+    setDeliveryType(p.deliveryType ?? "standard");
   };
 
   const handleSave = (e: React.FormEvent) => {
@@ -142,6 +146,7 @@ export function CatalogTab() {
       description: description.trim() || `${title.trim()} — quality assured.`,
       variants: updatedVariants,
       images,
+      deliveryType,
     });
 
     setEditing(null);
@@ -446,6 +451,36 @@ export function CatalogTab() {
                     placeholder="Or paste image URL (https://...)"
                     className="h-9 flex-1 min-w-[160px] rounded-xl border border-[#E5E7EB] px-3"
                   />
+                </div>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1 block font-bold text-[#6B7280]">
+                  Delivery Option
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDeliveryType("standard")}
+                    className={`rounded-xl border px-3 py-2 text-left font-bold ${
+                      deliveryType === "standard"
+                        ? "border-[#111827] bg-[#F9FAFB] text-[#111827]"
+                        : "border-[#E5E7EB] text-[#6B7280]"
+                    }`}
+                  >
+                    Standard / Default (₹80)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeliveryType("free")}
+                    className={`rounded-xl border px-3 py-2 text-left font-bold ${
+                      deliveryType === "free"
+                        ? "border-[#0C831F] bg-[#ECFDF5] text-[#0C831F]"
+                        : "border-[#E5E7EB] text-[#6B7280]"
+                    }`}
+                  >
+                    Free Delivery (₹0)
+                  </button>
                 </div>
               </div>
 

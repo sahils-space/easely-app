@@ -1,3 +1,5 @@
+import type { DeliveryReason, DeliveryType } from "@/lib/deliveryFee";
+
 export type CategorySlug =
   | "groceries"
   | "electronics"
@@ -162,6 +164,7 @@ export interface Product {
   quickDelivery: boolean;
   isActive: boolean;
   returnPolicy?: "3-Day Replacement" | "7-Day Return" | "Non-Returnable";
+  deliveryType?: DeliveryType;
   createdAt: string;
 }
 
@@ -275,6 +278,7 @@ export interface Order {
   couponCode?: string;
   couponDiscount: number;
   deliveryFee: number;
+  deliveryReason?: DeliveryReason;
   total: number;
   paymentMethod: PaymentMethod;
   paymentStatus: "Paid" | "Pending";
@@ -348,6 +352,9 @@ export interface PlatformSettings {
   sellerRegistrationFee: number;
   defaultCommissionPercent: number;
   shippingFeePerOrder: number;
+  defaultDeliveryFee?: number;
+  freeDeliveryAbove?: number;
+  freeDeliveryPincodes?: string[];
   minOrderAmount: number;
   showFlashDeals: boolean;
   showOfficialStores: boolean;

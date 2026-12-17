@@ -11,7 +11,7 @@ export function CouponsBannersTab() {
   const [desc, setDesc] = useState("");
   const [discountType, setDiscountType] = useState<"flat" | "percent">("flat");
   const [discountValue, setDiscountValue] = useState("50");
-  const [minOrder, setMinOrder] = useState("299");
+  const [minOrder, setMinOrder] = useState("1299");
 
   const [bannerTitle, setBannerTitle] = useState("");
   const [bannerSub, setBannerSub] = useState("");

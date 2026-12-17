@@ -12,6 +12,7 @@ import {
   Truck,
 } from "lucide-react";
 import { appConfig, formatPrice } from "@/config/appConfig";
+import { formatDeliveryReasonLabel } from "@/lib/deliveryFee";
 import { useStore } from "@/context/StoreContext";
 import { ordersService } from "@/services/ordersService";
 import { OrderStatus } from "@/types/store";
@@ -254,8 +255,12 @@ export default function OrderTrackingPage() {
           )}
           <div className="flex justify-between text-[#6B7280]">
             <span>Delivery Fee</span>
-            <span>
-              {order.deliveryFee === 0 ? "FREE" : formatPrice(order.deliveryFee)}
+            <span className={order.deliveryFee === 0 ? "font-bold text-[#00B14F]" : ""}>
+              {order.deliveryFee === 0
+                ? order.deliveryReason
+                  ? formatDeliveryReasonLabel(order.deliveryReason)
+                  : "FREE"
+                : formatPrice(order.deliveryFee)}
             </span>
           </div>
           <div className="flex justify-between border-t border-[#E5E7EB] pt-2 text-sm font-extrabold text-[#111827]">

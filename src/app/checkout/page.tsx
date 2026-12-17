@@ -20,6 +20,7 @@ import {
   Zap,
 } from "lucide-react";
 import { appConfig, formatPrice } from "@/config/appConfig";
+import { formatDeliveryReasonLabel } from "@/lib/deliveryFee";
 import { useStore } from "@/context/StoreContext";
 import { Address, PaymentMethod } from "@/types/store";
 import { ProductCard } from "@/components/product/ProductCard";
@@ -37,6 +38,7 @@ export default function CheckoutPage() {
     visibleProducts,
     sellers,
     cartTotals,
+    calculateDeliveryForPincode,
     customer,
     zones,
     selectedZone,
@@ -250,6 +252,15 @@ export default function CheckoutPage() {
     setAddressDrawerOpen(false);
   };
 
+  const effectivePincode = showNewAddressForm
+    ? pincode.trim() || activeAddress?.pincode || ""
+    : activeAddress?.pincode || pincode.trim() || "";
+  const liveDelivery = calculateDeliveryForPincode(effectivePincode);
+  const liveTotal = Math.max(
+    0,
+    cartTotals.subtotal - cartTotals.couponDiscount + liveDelivery.fee
+  );
+
   const finalizeOrder = () => {
     if (!activeAddress) {
       setAddressDrawerOpen(true);
@@ -277,7 +288,7 @@ export default function CheckoutPage() {
     setRzpLoading(true);
     try {
       const rzp = await createRazorpayOrder({
-        amountInRupees: cartTotals.total,
+        amountInRupees: liveTotal,
         receipt: `order_${Date.now()}`,
         notes: { customer: activeAddress.fullName, phone: activeAddress.phone },
       });
@@ -687,15 +698,26 @@ export default function CheckoutPage() {
           )}
           <div className="flex justify-between text-[#6B7280]">
             <span>Delivery Fee</span>
-            <span className="font-bold text-[#111827]">
-              {cartTotals.deliveryFee === 0
-                ? "FREE"
-                : formatPrice(cartTotals.deliveryFee)}
+            <span
+              className={`font-bold ${
+                liveDelivery.fee === 0 ? "text-[#00B14F]" : "text-[#111827]"
+              }`}
+            >
+              {liveDelivery.fee === 0
+                ? formatDeliveryReasonLabel(liveDelivery.reason)
+                : formatPrice(liveDelivery.fee)}
             </span>
           </div>
+          {liveDelivery.fee > 0 && liveDelivery.amountToFreeDelivery > 0 && (
+            <p className="rounded-lg bg-[#E6F9EE] px-2.5 py-1.5 text-[11px] font-bold text-[#00796B]">
+              Add {formatPrice(liveDelivery.amountToFreeDelivery)} more for FREE
+              delivery (above {formatPrice(liveDelivery.freeAbove)}) — or FREE for
+              pincode 193121
+            </p>
+          )}
           <div className="flex justify-between border-t border-[#F3F4F6] pt-2 text-sm font-black text-[#111827]">
             <span>To Pay</span>
-            <span>{formatPrice(cartTotals.total)}</span>
+            <span>{formatPrice(liveTotal)}</span>
           </div>
         </section>
 
@@ -781,7 +803,7 @@ export default function CheckoutPage() {
 
           {paymentMethod === "COD" && pausedCartItems.length === 0 && (
             <div className="rounded-xl bg-[#EAF2FF] px-3 py-2 text-[11px] font-bold text-[#1E88E5]">
-              Please keep {formatPrice(cartTotals.total)} ready at delivery. Your
+              Please keep {formatPrice(liveTotal)} ready at delivery. Your
               order will be Cash on Delivery.
             </div>
           )}
@@ -794,7 +816,7 @@ export default function CheckoutPage() {
           >
             {rzpLoading
               ? "Opening Payment..."
-              : `Place order • ${formatPrice(cartTotals.total)}`}
+              : `Place order • ${formatPrice(liveTotal)}`}
           </button>
         </div>
       </div>
@@ -803,7 +825,7 @@ export default function CheckoutPage() {
         <RazorpayCheckoutModal
           open={rzpOrder.open}
           orderId={rzpOrder.orderId}
-          amountInRupees={cartTotals.total}
+          amountInRupees={liveTotal}
           title={appConfig.appName}
           description={`Order Payment (${cartTotals.itemCount} items)`}
           prefillName={activeAddress?.fullName ?? customer.name}

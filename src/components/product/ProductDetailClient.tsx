@@ -309,9 +309,18 @@ export function ProductDetailClient({ slug }: { slug: string }) {
               <span className="text-xs font-medium text-[#6B7280]">
                 {product.reviewCount.toLocaleString("en-IN")} Ratings & Reviews
               </span>
+              {product.deliveryType === "free" ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F9EE] px-2.5 py-0.5 text-[11px] font-extrabold text-[#00796B]">
+                  Free Delivery
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#F3F4F6] px-2.5 py-0.5 text-[11px] font-semibold text-[#4B5563]">
+                  Standard Delivery · Free above ₹1,299
+                </span>
+              )}
               {product.quickDelivery && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-bold text-[#0C831F]">
-                  <Clock className="h-3 w-3" /> 15-Min Quick Delivery
+                  <Clock className="h-3 w-3" /> Fast Dispatch
                 </span>
               )}
             </div>

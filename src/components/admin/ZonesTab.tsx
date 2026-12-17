@@ -14,8 +14,8 @@ export function ZonesTab() {
   const [state] = useState("Jammu & Kashmir");
   const [deliveryType, setDeliveryType] = useState<"quick" | "standard">("quick");
   const [etaText, setEtaText] = useState("20 mins");
-  const [deliveryFee, setDeliveryFee] = useState("19");
-  const [freeAbove, setFreeAbove] = useState("299");
+  const [deliveryFee, setDeliveryFee] = useState("80");
+  const [freeAbove, setFreeAbove] = useState("1299");
 
   const handleAddZone = (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,7 +29,7 @@ export function ZonesTab() {
       deliveryType,
       etaText: etaText.trim() || "Fast Dispatch Available",
       deliveryFee: Number(deliveryFee) || 0,
-      freeAbove: Number(freeAbove) || 299,
+      freeAbove: Number(freeAbove) || 1299,
       codEnabled: true,
       isServiceable: true,
     };

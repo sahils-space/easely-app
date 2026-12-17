@@ -250,7 +250,7 @@ export function CustomizationSettingsTab() {
             type="text"
             value={announcementText}
             onChange={(e) => setAnnouncementText(e.target.value)}
-            placeholder="e.g. Grand Opening Offer: Free Delivery Above ₹299 across Kashmir!"
+            placeholder="e.g. Grand Opening Offer: Free Delivery Above ₹1,299 across Kashmir!"
             className="h-9 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 font-semibold"
           />
         </div>

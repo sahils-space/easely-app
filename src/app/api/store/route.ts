@@ -67,27 +67,34 @@ export async function GET() {
       cloudEnabled: true,
       tablesReady: true,
       data: {
-        products: (products as Array<Record<string, unknown>>).map((p) => ({
-          id: p.id,
-          slug: p.slug,
-          sellerId: p.seller_id,
-          title: p.title,
-          brand: p.brand,
-          categorySlug: p.category_slug,
-          subcategory: p.subcategory,
-          description: p.description,
-          highlights: p.highlights ?? [],
-          specs: p.specs ?? {},
-          images: p.images ?? [],
-          variants: p.variants ?? [],
-          rating: Number(p.rating ?? 4.5),
-          reviewCount: Number(p.review_count ?? 0),
-          reviews: p.reviews ?? [],
-          tags: p.tags ?? [],
-          quickDelivery: Boolean(p.quick_delivery),
-          isActive: Boolean(p.is_active),
-          createdAt: String(p.created_at ?? ""),
-        })),
+        products: (products as Array<Record<string, unknown>>).map((p) => {
+          const rawSpecs = ((p.specs ?? {}) as Record<string, string>);
+          const deliveryType = rawSpecs._deliveryType === "free" ? "free" : "standard";
+          const cleanSpecs = { ...rawSpecs };
+          delete cleanSpecs._deliveryType;
+          return {
+            id: p.id,
+            slug: p.slug,
+            sellerId: p.seller_id,
+            title: p.title,
+            brand: p.brand,
+            categorySlug: p.category_slug,
+            subcategory: p.subcategory,
+            description: p.description,
+            highlights: p.highlights ?? [],
+            specs: cleanSpecs,
+            deliveryType,
+            images: p.images ?? [],
+            variants: p.variants ?? [],
+            rating: Number(p.rating ?? 4.5),
+            reviewCount: Number(p.review_count ?? 0),
+            reviews: p.reviews ?? [],
+            tags: p.tags ?? [],
+            quickDelivery: Boolean(p.quick_delivery),
+            isActive: Boolean(p.is_active),
+            createdAt: String(p.created_at ?? ""),
+          };
+        }),
         sellers: (sellers as Array<Record<string, unknown>>).map((s) =>
           mapDbSellerToClient(s)
         ),
@@ -126,6 +133,10 @@ export async function GET() {
           courierName: typeof addr._courierName === "string" ? addr._courierName : undefined,
           trackingId: typeof addr._trackingId === "string" ? addr._trackingId : undefined,
           trackingUrl: typeof addr._trackingUrl === "string" ? addr._trackingUrl : undefined,
+          deliveryReason:
+            typeof addr._deliveryReason === "string"
+              ? (addr._deliveryReason as import("@/lib/deliveryFee").DeliveryReason)
+              : undefined,
           };
         }),
         payoutLedger: (payoutLedger as Array<Record<string, unknown>>).map((p) => ({
@@ -247,7 +258,10 @@ export async function POST(req: NextRequest) {
           subcategory: p.subcategory,
           description: p.description,
           highlights: p.highlights,
-          specs: p.specs,
+          specs:
+            p.deliveryType === "free"
+              ? { ...p.specs, _deliveryType: "free" }
+              : p.specs,
           images: p.images,
           variants: p.variants,
           rating: p.rating,
@@ -265,9 +279,11 @@ export async function POST(req: NextRequest) {
           customer_id: o.customerUserId || o.customerId,
           customer_name: o.customerName,
           customer_phone: o.customerPhone,
-          address: o.customerEmail
-            ? { ...o.address, _customerEmail: o.customerEmail }
-            : o.address,
+          address: {
+            ...o.address,
+            ...(o.customerEmail ? { _customerEmail: o.customerEmail } : {}),
+            ...(o.deliveryReason ? { _deliveryReason: o.deliveryReason } : {}),
+          },
           items: o.items,
           subtotal: o.subtotal,
           product_discount: o.productDiscount,

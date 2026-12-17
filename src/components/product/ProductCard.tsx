@@ -107,7 +107,11 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
         {/* Bottom-left Dot Badge */}
         <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-md bg-white/95 px-1.5 py-0.5 text-[9px] font-bold text-[#111827] shadow-xs">
           <span className="h-2 w-2 rounded-full bg-[#00B14F]" />
-          {product.quickDelivery ? "Fast Dispatch" : "Verified"}
+          {product.deliveryType === "free"
+            ? "Free Delivery"
+            : product.quickDelivery
+              ? "Fast Dispatch"
+              : "Verified"}
         </span>
 
         {/* Bottom-right Solid Bright-Green "+" Quick-Add or Stepper */}

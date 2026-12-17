@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Easely</string>
+    <string name="title_activity_main">Easely</string>
+    <string name="package_name">com.easely.shop</string>
+    <string name="custom_url_scheme">com.easely.shop</string>
+</resources>

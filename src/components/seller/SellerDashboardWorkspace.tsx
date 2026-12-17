@@ -469,9 +469,33 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
                                   <p className="max-w-[180px] truncate font-bold text-[#111827]">
                                     {p.title}
                                   </p>
-                                  <p className="text-[11px] text-[#6B7280]">
-                                    {v?.label} • {p.variants.length} var
-                                  </p>
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#6B7280]">
+                                    <span>
+                                      {v?.label} • {p.variants.length} var
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        upsertProduct({
+                                          ...p,
+                                          deliveryType:
+                                            p.deliveryType === "free"
+                                              ? "standard"
+                                              : "free",
+                                        })
+                                      }
+                                      title="Click to toggle Free Delivery vs Standard ₹80"
+                                      className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold transition ${
+                                        p.deliveryType === "free"
+                                          ? "bg-[#E6F9EE] text-[#0C831F] hover:bg-emerald-100"
+                                          : "bg-[#F3F4F6] text-[#4B5563] hover:bg-gray-200"
+                                      }`}
+                                    >
+                                      {p.deliveryType === "free"
+                                        ? "Free Delivery"
+                                        : "Standard ₹80"}
+                                    </button>
+                                  </div>
                                 </div>
                               </div>
                             </td>
@@ -961,6 +985,16 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
                       </span>
                     </div>
                   ))}
+                <div className="mt-2 flex items-center justify-between rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-3 py-2 text-xs">
+                  <span className="font-semibold text-[#6B7280]">
+                    Delivery ({selectedOrder.deliveryReason === "pincode_193121" ? "Pincode 193121" : selectedOrder.deliveryReason === "product_free" ? "Free Item" : selectedOrder.deliveryReason === "above_1299" ? "Above ₹1,299" : "Standard"})
+                  </span>
+                  <span className="font-extrabold text-[#111827]">
+                    {selectedOrder.deliveryFee === 0
+                      ? "FREE (₹0)"
+                      : formatPrice(selectedOrder.deliveryFee)}
+                  </span>
+                </div>
               </div>
 
               <div className="space-y-1.5">

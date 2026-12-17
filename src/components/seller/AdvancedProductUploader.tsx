@@ -73,6 +73,9 @@ export function AdvancedProductUploader({
   const [quickDelivery, setQuickDelivery] = useState(
     initialProduct?.quickDelivery ?? true
   );
+  const [deliveryType, setDeliveryType] = useState<"free" | "standard">(
+    initialProduct?.deliveryType ?? "standard"
+  );
   const [images, setImages] = useState<string[]>(initialProduct?.images ?? []);
   const [imageUrlInput, setImageUrlInput] = useState("");
   const [isDragging, setIsDragging] = useState(false);
@@ -266,6 +269,7 @@ export function AdvancedProductUploader({
       reviews: initialProduct?.reviews ?? [],
       tags: initialProduct?.tags ?? ["trending"],
       quickDelivery,
+      deliveryType,
       isActive: publishLive,
       returnPolicy,
       createdAt: initialProduct?.createdAt ?? new Date().toISOString().slice(0, 10),
@@ -578,15 +582,49 @@ export function AdvancedProductUploader({
               />
             </div>
 
-            <label className="inline-flex cursor-pointer items-center gap-2 font-bold text-[#111827]">
-              <input
-                type="checkbox"
-                checked={quickDelivery}
-                onChange={(e) => setQuickDelivery(e.target.checked)}
-                className="h-4 w-4 accent-[#0C831F]"
-              />
-              Eligible for 15-Min Quick Delivery
-            </label>
+            <div className="space-y-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3">
+              <div className="flex items-center justify-between">
+                <label className="font-extrabold text-[#111827]">
+                  Customer Delivery Option
+                </label>
+                <span className="text-[10px] font-semibold text-[#6B7280]">
+                  Free above ₹1,299 &amp; pincode 193121
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDeliveryType("standard")}
+                  className={`rounded-xl border px-3 py-2 text-left text-xs font-extrabold transition ${
+                    deliveryType === "standard"
+                      ? "border-[#111827] bg-white text-[#111827] shadow-sm"
+                      : "border-[#E5E7EB] bg-transparent text-[#6B7280] hover:bg-white"
+                  }`}
+                >
+                  Standard / Default (₹80)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeliveryType("free")}
+                  className={`rounded-xl border px-3 py-2 text-left text-xs font-extrabold transition ${
+                    deliveryType === "free"
+                      ? "border-[#00B14F] bg-[#E6F9EE] text-[#00796B] shadow-sm"
+                      : "border-[#E5E7EB] bg-transparent text-[#6B7280] hover:bg-white"
+                  }`}
+                >
+                  Free Delivery (₹0)
+                </button>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-2 pt-1 text-[11px] font-semibold text-[#4B5563]">
+                <input
+                  type="checkbox"
+                  checked={quickDelivery}
+                  onChange={(e) => setQuickDelivery(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-[#0C831F]"
+                />
+                Fast Dispatch Eligible
+              </label>
+            </div>
           </div>
         </div>
 
