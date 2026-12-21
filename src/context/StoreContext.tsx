@@ -82,8 +82,10 @@ interface StoreContextValue {
   appliedCoupon: Coupon | null;
   isCartOpen: boolean;
   isLocationModalOpen: boolean;
+  authPromptOpen: boolean;
   setCartOpen: (open: boolean) => void;
   setLocationModalOpen: (open: boolean) => void;
+  setAuthPromptOpen: (open: boolean) => void;
   selectZone: (zoneId: string) => void;
   selectZoneByPincode: (pincode: string) => DeliveryZone | null;
   getSellerById: (sellerId: string) => Seller | undefined;
@@ -256,6 +258,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [isHydrated, setIsHydrated] = useState(false);
   const [isCartOpen, setCartOpen] = useState(false);
   const [isLocationModalOpen, setLocationModalOpen] = useState(false);
+  const [authPromptOpen, setAuthPromptOpen] = useState(false);
 
   useEffect(() => {
     const hydrateTimer = setTimeout(() => {
@@ -650,24 +653,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [snapshot.zones, updateSnapshot]
   );
 
-  const addToCart = useCallback((productId: string, variantId: string, qty = 1) => {
-    triggerHaptic(10);
-    setCart((prev) => {
-      const idx = prev.findIndex(
-        (i) => i.productId === productId && i.variantId === variantId
-      );
-      let next: CartItem[];
-      if (idx >= 0) {
-        next = prev.map((item, i) =>
-          i === idx ? { ...item, quantity: item.quantity + qty } : item
-        );
-      } else {
-        next = [...prev, { productId, variantId, quantity: qty }];
+  const addToCart = useCallback(
+    (productId: string, variantId: string, qty = 1) => {
+      if (!snapshot.customer.isLoggedIn) {
+        setAuthPromptOpen(true);
+        return;
       }
-      saveCart(next);
-      return next;
-    });
-  }, []);
+      triggerHaptic(10);
+      setCart((prev) => {
+        const idx = prev.findIndex(
+          (i) => i.productId === productId && i.variantId === variantId
+        );
+        let next: CartItem[];
+        if (idx >= 0) {
+          next = prev.map((item, i) =>
+            i === idx ? { ...item, quantity: item.quantity + qty } : item
+          );
+        } else {
+          next = [...prev, { productId, variantId, quantity: qty }];
+        }
+        saveCart(next);
+        return next;
+      });
+    },
+    [snapshot.customer.isLoggedIn]
+  );
 
   const updateCartQty = useCallback((productId: string, variantId: string, qty: number) => {
     setCart((prev) => {
@@ -763,6 +773,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const toggleWishlist = useCallback(
     (productId: string) => {
+      if (!snapshot.customer.isLoggedIn) {
+        setAuthPromptOpen(true);
+        return;
+      }
       triggerHaptic(10);
       updateSnapshot((prev) => {
         const exists = prev.customer.wishlist.includes(productId);
@@ -772,7 +786,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return { ...prev, customer: { ...prev.customer, wishlist } };
       });
     },
-    [updateSnapshot]
+    [snapshot.customer.isLoggedIn, updateSnapshot]
   );
 
   const recordRecentlyViewed = useCallback(
@@ -808,6 +822,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const requestBackInStockNotify = useCallback(
     async (productId: string): Promise<{ ok: boolean; message: string }> => {
       if (!snapshot.customer.isLoggedIn || !snapshot.customer.email) {
+        setAuthPromptOpen(true);
         return { ok: false, message: "Please sign in with Google first." };
       }
       try {
@@ -2033,8 +2048,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         appliedCoupon,
         isCartOpen,
         isLocationModalOpen,
+        authPromptOpen,
         setCartOpen,
         setLocationModalOpen,
+        setAuthPromptOpen,
         selectZone,
         selectZoneByPincode,
         getSellerById,

@@ -55,7 +55,7 @@ export function CategoryStrip() {
           return (
             <Link
               key={cat.id}
-              href={`/categories?cat=${cat.slug}`}
+              href={`/category/${cat.slug}`}
               className="tilt-3d flex w-20 shrink-0 flex-col items-center gap-1.5 rounded-2xl border border-[#F3F4F6] bg-white p-2.5 text-center transition hover:-translate-y-1 hover:border-[#00B14F] hover:shadow-md sm:w-auto"
             >
               <div

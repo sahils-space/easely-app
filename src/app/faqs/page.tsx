@@ -1,7 +1,17 @@
 import React from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, HelpCircle } from "lucide-react";
 import { appConfig } from "@/config/appConfig";
+
+export const metadata: Metadata = {
+  title: "Frequently Asked Questions",
+  description:
+    "Answers about ordering, ₹80 delivery, free delivery above ₹1,299 and pincode 193121, COD/UPI payments, cancellations, and selling on Easely.",
+  alternates: {
+    canonical: "/faqs",
+  },
+};
 
 const FAQS = [
   {
@@ -35,8 +45,25 @@ const FAQS = [
 ];
 
 export default function FaqsPage() {
+  const faqJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: FAQS.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.a,
+      },
+    })),
+  };
+
   return (
     <div className="min-h-screen bg-[#F7F8FA] pb-16">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+      />
       <header className="border-b border-[#F3F4F6] bg-white px-4 py-3.5">
         <div className="mx-auto flex max-w-3xl items-center gap-3">
           <Link

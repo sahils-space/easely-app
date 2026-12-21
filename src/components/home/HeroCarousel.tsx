@@ -100,6 +100,8 @@ export function HeroCarousel() {
               <img
                 src={p.images[0]}
                 alt={p.title}
+                fetchPriority={idx === 0 ? "high" : "auto"}
+                decoding="async"
                 onError={(e) => {
                   e.currentTarget.src = "/images/products/kashmiri-red-apples.jpg";
                 }}

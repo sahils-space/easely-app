@@ -2,6 +2,7 @@
 
 import React, { useEffect } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { X } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { captureReferralFromSearch } from "@/lib/referral";
 import { Header } from "@/components/layout/Header";
@@ -11,27 +12,16 @@ import { CartDrawer } from "@/components/cart/CartDrawer";
 import { EaselyGoogleSignInScreen } from "@/components/auth/EaselyGoogleSignInScreen";
 import { appConfig } from "@/config/appConfig";
 
-const PUBLIC_EXEMPT_PREFIXES = [
-  "/login",
-  "/auth/callback",
-  "/seller",
-  "/admin",
-  "/faqs",
-  "/privacy",
-  "/privacy-policy",
-  "/terms",
-  "/refund-policy",
-];
+const PROTECTED_PREFIXES = ["/checkout", "/orders", "/account"];
 
 function GateInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { customer, isHydrated } = useStore();
+  const { customer, isHydrated, authPromptOpen, setAuthPromptOpen } = useStore();
 
-  const isPublicExempt = PUBLIC_EXEMPT_PREFIXES.some((prefix) =>
+  const requiresAuth = PROTECTED_PREFIXES.some((prefix) =>
     pathname.startsWith(prefix)
   );
-  const requiresAuth = !isPublicExempt;
 
   // Build full path so post-login redirect returns cleanly to original page
   const qs = searchParams.toString();
@@ -53,6 +43,24 @@ function GateInner({ children }: { children: React.ReactNode }) {
         <Footer />
         <MobileBottomNav />
         <CartDrawer />
+        {authPromptOpen && !customer.isLoggedIn && (
+          <div
+            className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Sign in with Google"
+          >
+            <button
+              type="button"
+              onClick={() => setAuthPromptOpen(false)}
+              aria-label="Close sign-in"
+              className="fixed right-4 top-4 z-50 flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#111827] shadow-lg hover:bg-[#F3F4F6]"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <EaselyGoogleSignInScreen nextPath={fullPath} />
+          </div>
+        )}
       </>
     );
   }

@@ -181,6 +181,22 @@ export default function SellerBrandShopPage() {
 
   return (
     <div className="min-h-screen bg-[#F4F6F8] pb-14">
+      <nav
+        aria-label="Breadcrumb"
+        className="mx-auto flex max-w-7xl items-center gap-1.5 px-3 py-2 text-xs text-[#6B7280] sm:px-6"
+      >
+        <Link href="/" className="font-semibold hover:text-[#00796B]">
+          Home
+        </Link>
+        <span>/</span>
+        <Link href="/categories" className="font-semibold hover:text-[#00796B]">
+          Brand Stores
+        </Link>
+        <span>/</span>
+        <span className="truncate font-bold text-[#111827]">
+          {seller.storeName}
+        </span>
+      </nav>
       {seller.shopAnnouncementEnabled && seller.shopAnnouncement && (
         <div
           className="px-3 py-2 text-center text-xs font-extrabold text-white"
