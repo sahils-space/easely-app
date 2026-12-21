@@ -1,6 +1,18 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
+  const rl = checkRateLimit({
+    key: `otp:${getClientIp(req)}`,
+    limit: 6,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Too many OTP requests. Wait ${rl.retryAfterSec}s.` },
+      { status: 429 }
+    );
+  }
   try {
     const { email, redirectTo } = (await req.json()) as {
       email?: string;

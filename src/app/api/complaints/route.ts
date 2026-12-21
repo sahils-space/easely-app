@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { ComplaintIssueType, ComplaintStatus, OrderComplaint } from "@/types/store";
 
 export const dynamic = "force-dynamic";
@@ -101,6 +102,17 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const rl = checkRateLimit({
+    key: `complaints:${getClientIp(req)}`,
+    limit: 10,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { ok: false, error: `Too many submissions. Wait ${rl.retryAfterSec}s.` },
+      { status: 429 }
+    );
+  }
   const env = getSupabaseEnv();
   if (!env) {
     return NextResponse.json({ ok: false, error: "Database not configured" }, { status: 503 });

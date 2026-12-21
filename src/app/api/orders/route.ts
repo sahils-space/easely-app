@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { Order, OrderStatus, PayoutLedgerEntry, PlatformSettings, ProductVariant } from "@/types/store";
 import { calculateDeliveryFee, DeliveryType } from "@/lib/deliveryFee";
 import { evaluateCodEligibility } from "@/lib/codRules";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { sanitizeReferralCode } from "@/lib/referral";
 
 export const dynamic = "force-dynamic";
 
@@ -89,6 +91,17 @@ async function adjustProductStock(
 }
 
 export async function POST(req: NextRequest) {
+  const rl = checkRateLimit({
+    key: `orders:${getClientIp(req)}`,
+    limit: 20,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { ok: false, error: `Too many requests. Try again in ${rl.retryAfterSec}s.` },
+      { status: 429 }
+    );
+  }
   const env = getSupabaseEnv();
   if (!env) {
     return NextResponse.json({ ok: false, error: "Database not configured" }, { status: 503 });
@@ -204,6 +217,7 @@ export async function POST(req: NextRequest) {
         0,
         Number(o.subtotal ?? 0) - Number(o.couponDiscount ?? 0) + authoritativeFee + orderCodFee
       );
+      const cleanRef = sanitizeReferralCode(o.referralSource);
       return {
         id: o.id,
         customer_id: o.customerUserId || o.customerId || "guest",
@@ -213,6 +227,7 @@ export async function POST(req: NextRequest) {
           ...o.address,
           ...(o.customerEmail ? { _customerEmail: o.customerEmail.toLowerCase() } : {}),
           ...(o.sellerId ? { _sellerId: o.sellerId } : {}),
+          ...(cleanRef ? { _referralSource: cleanRef } : {}),
           ...(o.courierName ? { _courierName: o.courierName } : {}),
           ...(o.trackingId ? { _trackingId: o.trackingId } : {}),
           ...(o.trackingUrl ? { _trackingUrl: o.trackingUrl } : {}),

@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { appConfig } from "@/config/appConfig";
 import { triggerHaptic } from "@/lib/haptics";
+import { getStoredReferral } from "@/lib/referral";
 import {
   calculateDeliveryFee,
   DeliveryFeeResult,
@@ -1137,6 +1138,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         status: "Pending",
         etaText: selectedZone.etaText,
         deliverySlot,
+        referralSource: getStoredReferral(),
         createdAt: now,
         timeline: [
           {
@@ -1211,6 +1213,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           status: "Pending",
           etaText: selectedZone.etaText,
           deliverySlot,
+          referralSource: getStoredReferral(),
           createdAt: now,
           sellerId,
           timeline: [

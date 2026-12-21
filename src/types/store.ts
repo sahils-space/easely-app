@@ -293,6 +293,7 @@ export interface Order {
   courierName?: string;
   trackingId?: string;
   trackingUrl?: string;
+  referralSource?: string;
 }
 
 export type ComplaintIssueType =

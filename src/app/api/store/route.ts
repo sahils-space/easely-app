@@ -160,6 +160,10 @@ export async function GET() {
             typeof addr._deliveryReason === "string"
               ? (addr._deliveryReason as import("@/lib/deliveryFee").DeliveryReason)
               : undefined,
+          referralSource:
+            typeof addr._referralSource === "string"
+              ? addr._referralSource
+              : undefined,
           };
         }),
         payoutLedger: (payoutLedger as Array<Record<string, unknown>>).map((p) => ({
@@ -315,6 +319,7 @@ export async function POST(req: NextRequest) {
             ...o.address,
             ...(o.customerEmail ? { _customerEmail: o.customerEmail } : {}),
             ...(o.deliveryReason ? { _deliveryReason: o.deliveryReason } : {}),
+            ...(o.referralSource ? { _referralSource: o.referralSource } : {}),
           },
           items: o.items,
           subtotal: o.subtotal,

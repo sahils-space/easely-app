@@ -20,6 +20,7 @@ import {
 import { appConfig } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
 import { OverviewTab } from "@/components/admin/OverviewTab";
+import { AnalyticsTab } from "@/components/admin/AnalyticsTab";
 import { SellersTab } from "@/components/admin/SellersTab";
 import { CommissionsTab } from "@/components/admin/CommissionsTab";
 import { ReportsTab } from "@/components/admin/ReportsTab";
@@ -32,6 +33,7 @@ import { CustomizationSettingsTab } from "@/components/admin/CustomizationSettin
 
 type AdminTab =
   | "overview"
+  | "analytics"
   | "sellers"
   | "commissions"
   | "reports"
@@ -196,6 +198,7 @@ export default function AdminPage() {
     badge?: number;
   }> = [
     { id: "overview", label: "Overview", icon: BarChart3 },
+    { id: "analytics", label: "Analytics", icon: BarChart3 },
     { id: "sellers", label: "Sellers", icon: Store, badge: pendingSellersCount },
     { id: "commissions", label: "Commissions", icon: Percent },
     { id: "reports", label: "Reports", icon: AlertOctagon, badge: openReportsCount },
@@ -284,6 +287,7 @@ export default function AdminPage() {
       </div>
 
       {activeTab === "overview" && <OverviewTab />}
+      {activeTab === "analytics" && <AnalyticsTab />}
       {activeTab === "sellers" && <SellersTab />}
       {activeTab === "commissions" && <CommissionsTab />}
       {activeTab === "reports" && <ReportsTab />}

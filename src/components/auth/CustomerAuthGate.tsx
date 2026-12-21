@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
+import { captureReferralFromSearch } from "@/lib/referral";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
@@ -35,6 +36,10 @@ function GateInner({ children }: { children: React.ReactNode }) {
   // Build full path so post-login redirect returns cleanly to original page
   const qs = searchParams.toString();
   const fullPath = qs ? `${pathname}?${qs}` : pathname || "/";
+
+  useEffect(() => {
+    if (qs) captureReferralFromSearch(qs);
+  }, [qs]);
 
   if (pathname.startsWith("/login")) {
     return <main className="min-h-screen">{children}</main>;

@@ -8,12 +8,34 @@ import { CustomerAuthGate } from "@/components/auth/CustomerAuthGate";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://easely.store"),
   title: {
     default: `${appConfig.appName} — ${appConfig.tagline}`,
     template: `%s | ${appConfig.appName}`,
   },
   description: `${appConfig.appName}: ${appConfig.tagline}. Fast dispatch across books, electronics, fashion, home & essentials.`,
   manifest: "/manifest.webmanifest",
+  openGraph: {
+    type: "website",
+    siteName: appConfig.appName,
+    title: `${appConfig.appName} — ${appConfig.tagline}`,
+    description: `${appConfig.appName}: ${appConfig.tagline}. Shop verified local & official brand stores across India.`,
+    url: "https://easely.store",
+    images: [
+      {
+        url: "/icons/icon-512.svg",
+        width: 512,
+        height: 512,
+        alt: `${appConfig.appName} Logo`,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${appConfig.appName} — ${appConfig.tagline}`,
+    description: `${appConfig.appName}: ${appConfig.tagline}. Shop verified local & official brand stores.`,
+    images: ["/icons/icon-512.svg"],
+  },
 };
 
 export const viewport: Viewport = {
