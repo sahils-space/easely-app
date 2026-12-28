@@ -422,6 +422,7 @@ export default function CheckoutPage() {
                 if (check.ok) {
                   const data = (await check.json()) as { paymentStatus?: string };
                   if (data.paymentStatus === "Paid") {
+                    clearCart();
                     setVerifyingPaymentMsg(null);
                     router.push(`/orders/${targetId}?placed=1`);
                     return;
@@ -435,6 +436,7 @@ export default function CheckoutPage() {
             setPendingConfirmInfo({ orderId: targetId, paymentId });
           },
           onSuccess: () => {
+            clearCart();
             setVerifyingPaymentMsg(null);
             router.push(`/orders/${pendingOrder.id}?placed=1`);
           },

@@ -492,12 +492,14 @@ export async function finalizePrepaidOrder(params: {
   // Locate matching order row(s)
   let rows: Array<Record<string, unknown>> = [];
   if (params.orderId) {
-    const basePrefix = params.orderId.replace(/-\d+$/, "");
-    const r = await sbFetch(
-      env.url,
-      env.serviceKey,
-      `orders?or=(id.eq.${encodeURIComponent(params.orderId)},id.like.${encodeURIComponent(`${basePrefix}-%`)})&select=*`
-    );
+    // Only strip a multi-seller split suffix (4th segment, e.g. OM-2026-9314-1 -> OM-2026-9314).
+    // NEVER strip the random order number from OM-2026-9314 (that would match OM-2026-% across all orders!).
+    const splitMatch = params.orderId.match(/^(OM-\d{4}-\d+)(?:-\d+)?$/);
+    const baseId = splitMatch ? splitMatch[1] : params.orderId;
+    const filter = splitMatch
+      ? `or=(id.eq.${encodeURIComponent(baseId)},id.like.${encodeURIComponent(`${baseId}-%`)})`
+      : `id=eq.${encodeURIComponent(params.orderId)}`;
+    const r = await sbFetch(env.url, env.serviceKey, `orders?${filter}&select=*`);
     if (r.ok) rows = (await r.json()) as Array<Record<string, unknown>>;
   }
 

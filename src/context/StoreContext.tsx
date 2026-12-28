@@ -1320,25 +1320,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
       );
 
-      if (!precreatePendingPayment) {
-        updateSnapshot((prev) => ({
-          ...prev,
-          orders: [...splitOrders, ...prev.orders],
-          payoutLedger: [...newPayouts, ...prev.payoutLedger],
-          // Decrement stock on ordered variants
-          products: prev.products.map((p) => ({
-            ...p,
-            variants: p.variants.map((v) => {
-              const ordered = items.find(
-                (i) => i.productId === p.id && i.variantId === v.id
-              );
-              return ordered
-                ? { ...v, stock: Math.max(0, v.stock - ordered.quantity) }
-                : v;
-            }),
-          })),
-        }));
-      }
+      // Always add orders to local state immediately so /orders/[id] never flashes "Order not found"
+      updateSnapshot((prev) => ({
+        ...prev,
+        orders: [
+          ...splitOrders,
+          ...prev.orders.filter((o) => !splitOrders.some((s) => s.id === o.id)),
+        ],
+        payoutLedger: [
+          ...newPayouts,
+          ...prev.payoutLedger.filter((p) => !newPayouts.some((np) => np.id === p.id)),
+        ],
+        // Only decrement local stock immediately for non-pending orders (COD)
+        products: precreatePendingPayment
+          ? prev.products
+          : prev.products.map((p) => ({
+              ...p,
+              variants: p.variants.map((v) => {
+                const ordered = items.find(
+                  (i) => i.productId === p.id && i.variantId === v.id
+                );
+                return ordered
+                  ? { ...v, stock: Math.max(0, v.stock - ordered.quantity) }
+                  : v;
+              }),
+            })),
+      }));
 
       // Persist orders & payout ledger to Supabase (server deducts stock & sends emails for COD)
       fetch("/api/orders", {

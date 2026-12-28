@@ -32,6 +32,12 @@ export default function OrderTrackingPage() {
   const isNewlyPlaced = searchParams.get("placed") === "1";
   const { orders, customer, cancelOrder } = useStore();
   const [showConfetti, setShowConfetti] = useState(isNewlyPlaced);
+  const [loadingOrder, setLoadingOrder] = useState(true);
+
+  useEffect(() => {
+    const t = setTimeout(() => setLoadingOrder(false), 3000);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     if (!isNewlyPlaced) return;
@@ -44,13 +50,28 @@ export default function OrderTrackingPage() {
     ? rawOrder
     : undefined;
 
+  if (!order && (isNewlyPlaced || loadingOrder)) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 space-y-2">
+          <p className="text-base font-extrabold text-[#111827]">
+            Confirming your order...
+          </p>
+          <p className="text-xs text-[#6B7280]">
+            Order ID: {params.id}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   if (!order) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8">
           <h1 className="text-lg font-extrabold text-[#111827]">Order not found</h1>
           <Link
-            href="/account"
+            href="/orders"
             className="mt-4 inline-block rounded-xl bg-[#0C831F] px-5 py-2 text-xs font-bold text-white"
           >
             View My Orders
