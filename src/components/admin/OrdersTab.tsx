@@ -8,7 +8,9 @@ import { Order, OrderStatus } from "@/types/store";
 
 const TABS: Array<"All" | OrderStatus> = [
   "All",
+  "Pending Payment",
   "Pending",
+  "Confirmed",
   "Packed",
   "Out for Delivery",
   "Delivered",
@@ -25,6 +27,59 @@ export function OrdersTab() {
   const [drawerOrder, setDrawerOrder] = useState<Order | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [clearingOrders, setClearingOrders] = useState(false);
+  const [manualPaymentId, setManualPaymentId] = useState("");
+  const [reconcileBusy, setReconcileBusy] = useState<string | null>(null);
+  const [reconcileMsg, setReconcileMsg] = useState<{ ok: boolean; text: string } | null>(
+    null
+  );
+
+  const handleReconcile = async (
+    orderId: string,
+    action: "sync_payment" | "resend_email"
+  ) => {
+    setReconcileBusy(action);
+    setReconcileMsg(null);
+    try {
+      const res = await fetch("/api/admin/orders/reconcile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId,
+          action,
+          gatewayPaymentId: manualPaymentId.trim() || undefined,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        sent?: boolean;
+        alreadyPaid?: boolean;
+        error?: string;
+        results?: Array<{ role: string; sent: boolean; provider: string; error?: string }>;
+      };
+      if (!data.ok) {
+        setReconcileMsg({ ok: false, text: data.error || "Action failed." });
+      } else if (action === "resend_email") {
+        const summary = (data.results ?? [])
+          .map((r) => `${r.role}: ${r.sent ? "sent" : r.error || "failed"}`)
+          .join(" • ");
+        setReconcileMsg({
+          ok: Boolean(data.sent),
+          text: summary || (data.sent ? "Emails sent!" : "Email sending failed."),
+        });
+      } else {
+        setReconcileMsg({
+          ok: true,
+          text: data.alreadyPaid
+            ? "Order is already marked Paid."
+            : "Payment synced! Order marked Paid & Confirmed.",
+        });
+      }
+    } catch {
+      setReconcileMsg({ ok: false, text: "Network error while contacting server." });
+    } finally {
+      setReconcileBusy(null);
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -289,6 +344,84 @@ export function OrdersTab() {
               <div className="flex justify-between text-sm font-extrabold text-[#111827]">
                 <span>Total</span>
                 <span>{formatPrice(drawerOrder.total)}</span>
+              </div>
+
+              {/* Payment & Notification Reconciliation Controls */}
+              <div className="space-y-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3">
+                <p className="font-extrabold text-[#111827]">
+                  Payment &amp; Notification Recovery
+                </p>
+                <p className="text-[11px] text-[#6B7280]">
+                  Method: <strong>{drawerOrder.paymentMethod}</strong> • Status:{" "}
+                  <strong>{drawerOrder.paymentStatus}</strong>
+                  {drawerOrder.gatewayOrderId
+                    ? ` • Rzp Order: ${drawerOrder.gatewayOrderId}`
+                    : ""}
+                  {drawerOrder.gatewayPaymentId
+                    ? ` • Pay ID: ${drawerOrder.gatewayPaymentId}`
+                    : ""}
+                </p>
+                {drawerOrder.emailNotifiedAt && (
+                  <p className="text-[11px] font-semibold text-[#0C831F]">
+                    Emails sent: {new Date(drawerOrder.emailNotifiedAt).toLocaleString()}
+                  </p>
+                )}
+                {drawerOrder.emailError && (
+                  <p className="text-[11px] font-semibold text-red-600">
+                    Last email error: {drawerOrder.emailError}
+                  </p>
+                )}
+
+                {drawerOrder.paymentMethod !== "COD" &&
+                  drawerOrder.paymentStatus !== "Paid" && (
+                    <input
+                      type="text"
+                      value={manualPaymentId}
+                      onChange={(e) => setManualPaymentId(e.target.value)}
+                      placeholder="Optional Razorpay Payment ID (pay_...)"
+                      className="h-8 w-full rounded-lg border border-[#E5E7EB] bg-white px-2.5 text-[11px]"
+                    />
+                  )}
+
+                <div className="flex flex-wrap gap-2">
+                  {drawerOrder.paymentMethod !== "COD" &&
+                    drawerOrder.paymentStatus !== "Paid" && (
+                      <button
+                        type="button"
+                        disabled={Boolean(reconcileBusy)}
+                        onClick={() =>
+                          void handleReconcile(drawerOrder.id, "sync_payment")
+                        }
+                        className="rounded-lg bg-[#2874F0] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#1D5FD1] disabled:opacity-50"
+                      >
+                        {reconcileBusy === "sync_payment"
+                          ? "Syncing..."
+                          : "Sync Payment Status"}
+                      </button>
+                    )}
+                  <button
+                    type="button"
+                    disabled={Boolean(reconcileBusy)}
+                    onClick={() =>
+                      void handleReconcile(drawerOrder.id, "resend_email")
+                    }
+                    className="rounded-lg bg-[#0C831F] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#096B19] disabled:opacity-50"
+                  >
+                    {reconcileBusy === "resend_email"
+                      ? "Sending..."
+                      : "Resend Order Email"}
+                  </button>
+                </div>
+
+                {reconcileMsg && (
+                  <p
+                    className={`text-[11px] font-bold ${
+                      reconcileMsg.ok ? "text-[#0C831F]" : "text-red-600"
+                    }`}
+                  >
+                    {reconcileMsg.text}
+                  </p>
+                )}
               </div>
             </div>
           </div>

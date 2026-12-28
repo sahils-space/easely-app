@@ -232,6 +232,7 @@ export interface CartItem {
 }
 
 export type OrderStatus =
+  | "Pending Payment"
   | "Pending"
   | "Confirmed"
   | "Packed"
@@ -294,6 +295,10 @@ export interface Order {
   trackingId?: string;
   trackingUrl?: string;
   referralSource?: string;
+  gatewayOrderId?: string;
+  gatewayPaymentId?: string;
+  emailNotifiedAt?: string;
+  emailError?: string;
 }
 
 export type ComplaintIssueType =

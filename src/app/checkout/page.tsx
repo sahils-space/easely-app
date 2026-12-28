@@ -91,6 +91,11 @@ export default function CheckoutPage() {
     null
   );
   const [rzpLoading, setRzpLoading] = useState(false);
+  const [verifyingPaymentMsg, setVerifyingPaymentMsg] = useState<string | null>(null);
+  const [pendingConfirmInfo, setPendingConfirmInfo] = useState<{
+    orderId: string;
+    paymentId?: string;
+  } | null>(null);
   const [couponCodeInput, setCouponCodeInput] = useState("");
   const [couponFeedback, setCouponFeedback] = useState<{
     ok: boolean;
@@ -370,6 +375,8 @@ export default function CheckoutPage() {
       return;
     }
     setRzpLoading(true);
+    setVerifyingPaymentMsg(null);
+    setPendingConfirmInfo(null);
     try {
       const rzp = await createRazorpayOrder({
         amountInRupees: liveTotal,
@@ -380,17 +387,61 @@ export default function CheckoutPage() {
         },
       });
       if (rzp.mode === "live" || rzp.mode === "live_key_only") {
+        // 1. Pre-save order in database as "Pending Payment" BEFORE opening Razorpay
+        const pendingOrder = placeOrder({
+          address: resolvedAddress,
+          paymentMethod: effectivePaymentMethod,
+          deliverySlot,
+          gatewayOrderId: rzp.orderId || undefined,
+          precreatePendingPayment: true,
+        });
+
         const launched = await launchLiveRazorpay({
           keyId: rzp.keyId,
           orderId: rzp.orderId,
+          easelyOrderId: pendingOrder.id,
           amount: rzp.amount,
           name: appConfig.appName,
           description: `Order Payment (${cartTotals.itemCount} items)`,
           prefillName: resolvedAddress.fullName,
           prefillPhone: resolvedAddress.phone,
           prefillEmail: customer.email,
-          onSuccess: () => finalizeOrder(resolvedAddress),
-          onDismiss: () => setRzpOrder(null),
+          onVerifying: () => {
+            setVerifyingPaymentMsg("Verifying your payment...");
+          },
+          onPendingConfirmation: async ({ orderId: oid, paymentId }) => {
+            const targetId = oid || pendingOrder.id;
+            setVerifyingPaymentMsg("Payment received — confirming your order...");
+            // Poll briefly in case the server webhook marks it Paid within a few seconds
+            for (let i = 0; i < 4; i++) {
+              await new Promise((r) => setTimeout(r, 1500));
+              try {
+                const check = await fetch(`/api/orders?id=${encodeURIComponent(targetId)}`, {
+                  cache: "no-store",
+                });
+                if (check.ok) {
+                  const data = (await check.json()) as { paymentStatus?: string };
+                  if (data.paymentStatus === "Paid") {
+                    setVerifyingPaymentMsg(null);
+                    router.push(`/orders/${targetId}?placed=1`);
+                    return;
+                  }
+                }
+              } catch {
+                // continue polling
+              }
+            }
+            setVerifyingPaymentMsg(null);
+            setPendingConfirmInfo({ orderId: targetId, paymentId });
+          },
+          onSuccess: () => {
+            setVerifyingPaymentMsg(null);
+            router.push(`/orders/${pendingOrder.id}?placed=1`);
+          },
+          onDismiss: () => {
+            setVerifyingPaymentMsg(null);
+            setRzpOrder(null);
+          },
         });
         if (launched) return;
       }
@@ -932,6 +983,23 @@ export default function CheckoutPage() {
               </div>
             </button>
           </div>
+
+          {verifyingPaymentMsg && (
+            <div className="rounded-xl bg-[#E6F9EE] px-3 py-2 text-[11px] font-bold text-[#00796B]">
+              {verifyingPaymentMsg}
+            </div>
+          )}
+
+          {pendingConfirmInfo && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-800">
+              Payment received — confirming your order (Order ID:{" "}
+              {pendingConfirmInfo.orderId}
+              {pendingConfirmInfo.paymentId
+                ? ` • Ref: ${pendingConfirmInfo.paymentId}`
+                : ""}
+              ). Please do NOT pay again; check My Orders shortly.
+            </div>
+          )}
 
           {orderError && (
             <div className="rounded-xl bg-red-50 px-3 py-2 text-[11px] font-bold text-red-600">

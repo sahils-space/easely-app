@@ -63,12 +63,15 @@ export async function createRazorpayOrder(params: {
 export async function launchLiveRazorpay(params: {
   keyId: string;
   orderId: string;
+  easelyOrderId?: string;
   amount: number;
   name: string;
   description: string;
   prefillName?: string;
   prefillPhone?: string;
   prefillEmail?: string;
+  onVerifying?: () => void;
+  onPendingConfirmation?: (info: { orderId?: string; paymentId: string }) => void;
   onSuccess: (payload: RazorpaySuccessPayload) => void;
   onDismiss: () => void;
 }): Promise<boolean> {
@@ -97,31 +100,47 @@ export async function launchLiveRazorpay(params: {
       contact: params.prefillPhone,
     },
     theme: { color: "#2874F0" },
+    notes: params.easelyOrderId ? { easelyOrderId: params.easelyOrderId } : undefined,
     handler: async (response: {
       razorpay_payment_id: string;
       razorpay_order_id?: string;
       razorpay_signature?: string;
     }) => {
-      if (params.orderId && response.razorpay_signature) {
-        const verifyRes = await fetch("/api/razorpay/verify", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            razorpay_order_id: response.razorpay_order_id || params.orderId,
-            razorpay_payment_id: response.razorpay_payment_id,
-            razorpay_signature: response.razorpay_signature,
-          }),
-        });
-        if (!verifyRes.ok) {
-          params.onDismiss();
-          return;
+      params.onVerifying?.();
+      try {
+        if (params.orderId && response.razorpay_signature) {
+          const verifyRes = await fetch("/api/razorpay/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              orderId: params.easelyOrderId,
+              razorpay_order_id: response.razorpay_order_id || params.orderId,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+            }),
+          });
+          if (!verifyRes.ok) {
+            // Payment was received by Razorpay; do NOT silently drop the user or ask them to pay again.
+            console.error("[RAZORPAY_CLIENT_VERIFY_FAILED]", verifyRes.status);
+            params.onPendingConfirmation?.({
+              orderId: params.easelyOrderId,
+              paymentId: response.razorpay_payment_id,
+            });
+            return;
+          }
         }
+        params.onSuccess({
+          razorpay_payment_id: response.razorpay_payment_id,
+          razorpay_order_id: response.razorpay_order_id || params.orderId || "direct_checkout",
+          method: "UPI",
+        });
+      } catch (err) {
+        console.error("[RAZORPAY_CLIENT_VERIFY_NETWORK_ERROR]", err);
+        params.onPendingConfirmation?.({
+          orderId: params.easelyOrderId,
+          paymentId: response.razorpay_payment_id,
+        });
       }
-      params.onSuccess({
-        razorpay_payment_id: response.razorpay_payment_id,
-        razorpay_order_id: response.razorpay_order_id || params.orderId || "direct_checkout",
-        method: "UPI",
-      });
     },
     modal: {
       ondismiss: params.onDismiss,

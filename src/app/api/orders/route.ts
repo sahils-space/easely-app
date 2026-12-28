@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Order, OrderStatus, PayoutLedgerEntry, PlatformSettings, ProductVariant } from "@/types/store";
+import { Order, OrderStatus, PayoutLedgerEntry, PlatformSettings } from "@/types/store";
 import { calculateDeliveryFee, DeliveryType } from "@/lib/deliveryFee";
 import { evaluateCodEligibility } from "@/lib/codRules";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { sanitizeReferralCode } from "@/lib/referral";
 import { isFlashSaleActiveNow, mapRowToFlashSale } from "@/lib/flashSales";
 import { sendPushNotification } from "@/lib/webPush";
+import {
+  adjustProductStockServer,
+  sendOrderConfirmationEmails,
+} from "@/lib/orderFinalizer";
 
 export const dynamic = "force-dynamic";
 
@@ -34,62 +38,42 @@ async function sbFetch(
   });
 }
 
-async function adjustProductStock(
-  url: string,
-  serviceKey: string,
-  items: Array<{ productId: string; variantId: string; quantity: number }>,
-  direction: -1 | 1
-): Promise<{ ok: boolean; error?: string }> {
-  const productIds = Array.from(new Set(items.map((i) => i.productId)));
-  if (productIds.length === 0) return { ok: true };
-
-  const inFilter = productIds.map((id) => `"${id}"`).join(",");
-  const prodRes = await sbFetch(
-    url,
-    serviceKey,
-    `products?id=in.(${encodeURIComponent(inFilter)})&select=id,title,variants`
-  );
-  if (!prodRes.ok) return { ok: false, error: "Could not verify product stock." };
-
-  const dbProducts = (await prodRes.json()) as Array<{
-    id: string;
-    title: string;
-    variants: ProductVariant[];
-  }>;
-
-  for (const prod of dbProducts) {
-    const orderItems = items.filter((i) => i.productId === prod.id);
-    const nextVariants = (prod.variants ?? []).map((v) => {
-      const matched = orderItems.find((i) => i.variantId === v.id);
-      if (!matched) return v;
-      if (direction === -1 && v.stock < matched.quantity) {
-        return { ...v, _insufficient: true };
-      }
-      return {
-        ...v,
-        stock: Math.max(0, v.stock + direction * matched.quantity),
-      };
-    });
-
-    if (nextVariants.some((v) => (v as { _insufficient?: boolean })._insufficient)) {
-      return {
-        ok: false,
-        error: `"${prod.title}" does not have enough stock remaining.`,
-      };
-    }
-
-    await sbFetch(
-      url,
-      serviceKey,
-      `products?id=eq.${encodeURIComponent(prod.id)}`,
-      {
-        method: "PATCH",
-        body: JSON.stringify({ variants: nextVariants }),
-      }
-    );
+export async function GET(req: NextRequest) {
+  const env = getSupabaseEnv();
+  if (!env) {
+    return NextResponse.json({ ok: false, error: "Database not configured" }, { status: 503 });
+  }
+  const orderId = req.nextUrl.searchParams.get("id")?.trim();
+  const gatewayOrderId = req.nextUrl.searchParams.get("gatewayOrderId")?.trim();
+  if (!orderId && !gatewayOrderId) {
+    return NextResponse.json({ ok: false, error: "id or gatewayOrderId required" }, { status: 400 });
   }
 
-  return { ok: true };
+  const query = orderId
+    ? `orders?id=eq.${encodeURIComponent(orderId)}&select=id,status,payment_status,payment_method,total,address`
+    : `orders?address->>_gatewayOrderId=eq.${encodeURIComponent(gatewayOrderId!)}&select=id,status,payment_status,payment_method,total,address`;
+  const res = await sbFetch(env.url, env.serviceKey, query);
+  if (!res.ok) {
+    return NextResponse.json({ ok: false, error: "Failed to check order" }, { status: 500 });
+  }
+  const rows = (await res.json()) as Array<Record<string, unknown>>;
+  const row = rows[0];
+  if (!row) {
+    return NextResponse.json({ ok: false, found: false }, { status: 404 });
+  }
+  const addr = (row.address ?? {}) as Record<string, unknown>;
+  return NextResponse.json({
+    ok: true,
+    found: true,
+    id: String(row.id),
+    status: String(row.status),
+    paymentStatus: String(row.payment_status),
+    paymentMethod: String(row.payment_method),
+    total: Number(row.total ?? 0),
+    gatewayOrderId: typeof addr._gatewayOrderId === "string" ? addr._gatewayOrderId : undefined,
+    gatewayPaymentId: typeof addr._gatewayPaymentId === "string" ? addr._gatewayPaymentId : undefined,
+    emailNotifiedAt: typeof addr._emailNotifiedAt === "string" ? addr._emailNotifiedAt : undefined,
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -113,9 +97,11 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as {
       orders?: Order[];
       payouts?: PayoutLedgerEntry[];
+      precreatePendingPayment?: boolean;
     };
     const orders = Array.isArray(body.orders) ? body.orders : [];
     const payouts = Array.isArray(body.payouts) ? body.payouts : [];
+    const isPendingPrepaid = Boolean(body.precreatePendingPayment);
 
     if (orders.length === 0) {
       return NextResponse.json({ ok: false, error: "No orders provided" }, { status: 400 });
@@ -129,9 +115,13 @@ export async function POST(req: NextRequest) {
       }))
     );
 
-    const stockRes = await adjustProductStock(env.url, env.serviceKey, allItems, -1);
-    if (!stockRes.ok) {
-      return NextResponse.json({ ok: false, error: stockRes.error }, { status: 409 });
+    // Only deduct stock immediately for non-pending orders (COD).
+    // Prepaid orders deduct stock inside finalizePrepaidOrder() once payment succeeds.
+    if (!isPendingPrepaid) {
+      const stockRes = await adjustProductStockServer(env.url, env.serviceKey, allItems, -1);
+      if (!stockRes.ok) {
+        return NextResponse.json({ ok: false, error: stockRes.error }, { status: 409 });
+      }
     }
 
     // Fetch authoritative product deliveryType from Supabase
@@ -245,6 +235,10 @@ export async function POST(req: NextRequest) {
     }
     const authoritativeCodFee = isCodOrder ? codCheck.handlingFee : 0;
 
+    // Never trust client-supplied Paid status for prepaid orders!
+    const safePaymentStatus = isPendingPrepaid || !isCodOrder ? "Pending" : "Pending";
+    const safeOrderStatus: OrderStatus = isPendingPrepaid ? "Pending Payment" : "Pending";
+
     const dbOrders = normalizedOrders.map((o, idx) => {
       const authoritativeFee = idx === 0 ? serverDelivery.fee : 0;
       const orderCodFee = idx === 0 ? authoritativeCodFee : 0;
@@ -266,6 +260,8 @@ export async function POST(req: NextRequest) {
           ...(o.courierName ? { _courierName: o.courierName } : {}),
           ...(o.trackingId ? { _trackingId: o.trackingId } : {}),
           ...(o.trackingUrl ? { _trackingUrl: o.trackingUrl } : {}),
+          ...(o.gatewayOrderId ? { _gatewayOrderId: o.gatewayOrderId } : {}),
+          ...(!isPendingPrepaid ? { _stockDeducted: true } : { _stockDeducted: false }),
           _deliveryReason: serverDelivery.reason,
         },
         items: o.items,
@@ -276,11 +272,19 @@ export async function POST(req: NextRequest) {
         delivery_fee: authoritativeFee,
         total: authoritativeTotal,
         payment_method: o.paymentMethod,
-        payment_status: o.paymentStatus,
-        status: o.status,
+        payment_status: safePaymentStatus,
+        status: safeOrderStatus,
         eta_text: o.etaText,
         delivery_slot: o.deliverySlot,
-        timeline: o.timeline,
+        timeline: isPendingPrepaid
+          ? [
+              {
+                status: "Pending Payment",
+                timestamp: o.createdAt,
+                note: "Awaiting online payment confirmation",
+              },
+            ]
+          : o.timeline,
         created_at: o.createdAt,
       };
     });
@@ -292,6 +296,7 @@ export async function POST(req: NextRequest) {
     });
     if (!ordRes.ok) {
       const txt = await ordRes.text();
+      console.error("[ORDER_CREATE_ERROR]", txt);
       return NextResponse.json({ ok: false, error: txt || "Order save failed" }, { status: 500 });
     }
 
@@ -319,8 +324,53 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ ok: true });
+    // For COD orders, trigger server-side dual email notifications immediately (never relies on browser!)
+    if (!isPendingPrepaid && isCodOrder) {
+      const emailPayloadOrders = dbOrders.map((row) => ({
+        id: row.id,
+        customerName: row.customer_name,
+        customerPhone: row.customer_phone,
+        customerEmail:
+          typeof row.address._customerEmail === "string"
+            ? row.address._customerEmail
+            : undefined,
+        total: row.total,
+        paymentMethod: row.payment_method,
+        paymentStatus: row.payment_status,
+        address: row.address,
+        items: row.items,
+      }));
+      const emailOut = await sendOrderConfirmationEmails({
+        orders: emailPayloadOrders,
+        payouts,
+      });
+      if (emailOut.results.some((r) => r.sent)) {
+        await sbFetch(
+          env.url,
+          env.serviceKey,
+          `orders?id=eq.${encodeURIComponent(dbOrders[0].id)}`,
+          {
+            method: "PATCH",
+            body: JSON.stringify({
+              address: {
+                ...dbOrders[0].address,
+                _emailNotifiedAt: new Date().toISOString(),
+              },
+            }),
+          }
+        );
+      }
+    }
+
+    return NextResponse.json({
+      ok: true,
+      orderId: dbOrders[0].id,
+      total: dbOrders.reduce((s, r) => s + r.total, 0),
+      paymentStatus: safePaymentStatus,
+      status: safeOrderStatus,
+    });
   } catch (err) {
+    console.error("[ORDER_CREATE_EXCEPTION]", err);
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : "Order failed" },
       { status: 400 }
@@ -366,7 +416,7 @@ export async function PATCH(req: NextRequest) {
 
     if (
       body.cancelByCustomer &&
-      !["Pending", "Confirmed", "Packed", "Ready to Ship"].includes(prevStatus)
+      !["Pending", "Pending Payment", "Confirmed", "Packed", "Ready to Ship"].includes(prevStatus)
     ) {
       return NextResponse.json(
         { ok: false, error: "Order cannot be cancelled after it has been dispatched." },
@@ -374,15 +424,15 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    // Restore stock when transitioning into Cancelled from a non-cancelled status
-    if (nextStatus === "Cancelled" && prevStatus !== "Cancelled") {
+    const prevAddr = (existing.address ?? {}) as Record<string, unknown>;
+    // Restore stock when transitioning into Cancelled only if stock was previously deducted
+    if (nextStatus === "Cancelled" && prevStatus !== "Cancelled" && prevAddr._stockDeducted !== false) {
       const items = Array.isArray(existing.items)
         ? (existing.items as Array<{ productId: string; variantId: string; quantity: number }>)
         : [];
-      await adjustProductStock(env.url, env.serviceKey, items, 1);
+      await adjustProductStockServer(env.url, env.serviceKey, items, 1);
     }
 
-    const prevAddr = (existing.address ?? {}) as Record<string, unknown>;
     const nextAddr = {
       ...prevAddr,
       ...(body.courierName !== undefined ? { _courierName: body.courierName } : {}),

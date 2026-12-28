@@ -1,0 +1,725 @@
+import nodemailer from "nodemailer";
+import { appConfig, formatPrice } from "@/config/appConfig";
+import { Order, PayoutLedgerEntry, ProductVariant } from "@/types/store";
+import { sendPushNotification } from "@/lib/webPush";
+
+export interface EmailPayload {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+}
+
+export interface EmailSendResult {
+  sent: boolean;
+  provider: "resend" | "smtp" | "dry_run";
+  error?: string;
+}
+
+function getSupabaseEnv() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceKey) return null;
+  return { url, serviceKey };
+}
+
+async function sbFetch(
+  url: string,
+  serviceKey: string,
+  path: string,
+  init?: RequestInit
+) {
+  return fetch(`${url}/rest/v1/${path}`, {
+    ...init,
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+    cache: "no-store",
+  });
+}
+
+export function getOwnerNotificationEmail(): string {
+  return (
+    process.env.OWNER_EMAIL ||
+    process.env.ADMIN_EMAIL ||
+    appConfig.supportEmail
+  ).trim();
+}
+
+export function getEmailProviderStatus() {
+  return {
+    resendConfigured: Boolean(process.env.RESEND_API_KEY?.trim()),
+    smtpUserConfigured: Boolean(process.env.SMTP_USER?.trim()),
+    smtpPassConfigured: Boolean(process.env.SMTP_PASS?.trim()),
+    smtpHost: process.env.SMTP_HOST?.trim() || "smtp.gmail.com",
+    smtpPort: Number(process.env.SMTP_PORT || 465),
+    ownerEmailConfigured: Boolean(
+      process.env.OWNER_EMAIL?.trim() || process.env.ADMIN_EMAIL?.trim()
+    ),
+  };
+}
+
+export async function sendEmailMessage(mail: EmailPayload): Promise<EmailSendResult> {
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const fromAddr =
+    process.env.EMAIL_FROM?.trim() ||
+    `${appConfig.appName} <${process.env.SMTP_USER?.trim() || "no-reply@easely.store"}>`;
+
+  if (resendKey) {
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: fromAddr,
+          to: [mail.to],
+          subject: mail.subject,
+          html: mail.html,
+          text: mail.text,
+        }),
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        console.error("[ORDER_EMAIL_ERROR][RESEND]", {
+          to: mail.to,
+          subject: mail.subject,
+          status: res.status,
+          error: errText,
+        });
+        return { sent: false, provider: "resend", error: errText };
+      }
+      console.info("[ORDER_EMAIL_SENT][RESEND]", { to: mail.to, subject: mail.subject });
+      return { sent: true, provider: "resend" };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error("[ORDER_EMAIL_ERROR][RESEND_EXCEPTION]", {
+        to: mail.to,
+        subject: mail.subject,
+        error: msg,
+      });
+      return { sent: false, provider: "resend", error: msg };
+    }
+  }
+
+  const smtpUser = process.env.SMTP_USER?.trim();
+  const smtpPass = process.env.SMTP_PASS?.trim();
+  if (smtpUser && smtpPass) {
+    try {
+      const port = Number(process.env.SMTP_PORT || 465);
+      const transporter = nodemailer.createTransport({
+        host: process.env.SMTP_HOST?.trim() || "smtp.gmail.com",
+        port,
+        secure: port === 465,
+        auth: { user: smtpUser, pass: smtpPass },
+      });
+      await transporter.sendMail({
+        from: fromAddr,
+        to: mail.to,
+        subject: mail.subject,
+        html: mail.html,
+        text: mail.text,
+      });
+      console.info("[ORDER_EMAIL_SENT][SMTP]", { to: mail.to, subject: mail.subject });
+      return { sent: true, provider: "smtp" };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error("[ORDER_EMAIL_ERROR][SMTP]", {
+        to: mail.to,
+        subject: mail.subject,
+        error: msg,
+      });
+      return { sent: false, provider: "smtp", error: msg };
+    }
+  }
+
+  console.error("[ORDER_EMAIL_ERROR][NOT_CONFIGURED]", {
+    to: mail.to,
+    subject: mail.subject,
+    reason: "Neither RESEND_API_KEY nor SMTP_USER/SMTP_PASS is configured.",
+  });
+  return {
+    sent: false,
+    provider: "dry_run",
+    error: "Email provider not configured on server (SMTP_USER/SMTP_PASS or RESEND_API_KEY missing).",
+  };
+}
+
+export async function adjustProductStockServer(
+  url: string,
+  serviceKey: string,
+  items: Array<{ productId: string; variantId: string; quantity: number }>,
+  direction: -1 | 1
+): Promise<{ ok: boolean; error?: string }> {
+  const productIds = Array.from(new Set(items.map((i) => i.productId)));
+  if (productIds.length === 0) return { ok: true };
+
+  const inFilter = productIds.map((id) => `"${id.replace(/"/g, "")}"`).join(",");
+  const prodRes = await sbFetch(
+    url,
+    serviceKey,
+    `products?id=in.(${encodeURIComponent(inFilter)})&select=id,title,variants`
+  );
+  if (!prodRes.ok) {
+    return { ok: false, error: "Could not verify product stock." };
+  }
+
+  const dbProducts = (await prodRes.json()) as Array<{
+    id: string;
+    title: string;
+    variants: ProductVariant[];
+  }>;
+
+  for (const prod of dbProducts) {
+    const orderItems = items.filter((i) => i.productId === prod.id);
+    const nextVariants = (prod.variants ?? []).map((v) => {
+      const matched = orderItems.find((i) => i.variantId === v.id);
+      if (!matched) return v;
+      if (direction === -1 && v.stock < matched.quantity) {
+        return { ...v, _insufficient: true };
+      }
+      return {
+        ...v,
+        stock: Math.max(0, v.stock + direction * matched.quantity),
+      };
+    });
+
+    if (nextVariants.some((v) => (v as { _insufficient?: boolean })._insufficient)) {
+      return {
+        ok: false,
+        error: `"${prod.title}" does not have enough stock remaining.`,
+      };
+    }
+
+    await sbFetch(
+      url,
+      serviceKey,
+      `products?id=eq.${encodeURIComponent(prod.id)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ variants: nextVariants }),
+      }
+    );
+  }
+
+  return { ok: true };
+}
+
+export async function sendOrderConfirmationEmails(params: {
+  orders: Array<{
+    id: string;
+    customerName: string;
+    customerPhone: string;
+    customerEmail?: string;
+    total: number;
+    paymentMethod: string;
+    paymentStatus: string;
+    address: {
+      houseFlat?: string;
+      streetArea?: string;
+      town?: string;
+      district?: string;
+      pincode?: string;
+    };
+    items: Array<{
+      sellerId: string;
+      title: string;
+      variantLabel: string;
+      quantity: number;
+      price: number;
+    }>;
+  }>;
+  payouts?: Array<{
+    sellerId: string;
+    sellerName: string;
+    grossAmount: number;
+    commissionPct: number;
+    platformCommission: number;
+    deliveryFee: number;
+    netSellerPayout: number;
+  }>;
+  sellerContacts?: Array<{
+    sellerId: string;
+    storeName: string;
+    notificationEmail: string;
+  }>;
+}): Promise<{
+  ok: boolean;
+  results: Array<{ recipient: string; role: "seller" | "owner" | "customer"; provider: string; sent: boolean; error?: string }>;
+}> {
+  const results: Array<{
+    recipient: string;
+    role: "seller" | "owner" | "customer";
+    provider: string;
+    sent: boolean;
+    error?: string;
+  }> = [];
+
+  const primary = params.orders[0];
+  if (!primary) return { ok: false, results };
+
+  const allItems = params.orders.flatMap((o) => o.items ?? []);
+  const combinedTotal = params.orders.reduce((s, o) => s + Number(o.total || 0), 0);
+  const addrLine = [
+    primary.address?.houseFlat,
+    primary.address?.streetArea,
+    primary.address?.town,
+    primary.address?.district,
+    primary.address?.pincode,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  // Look up authoritative seller emails & payouts from Supabase if not passed
+  let resolvedContacts = params.sellerContacts ?? [];
+  let resolvedPayouts = params.payouts ?? [];
+  const env = getSupabaseEnv();
+
+  if (env) {
+    const sellerIds = Array.from(new Set(allItems.map((i) => i.sellerId).filter(Boolean)));
+    if (resolvedContacts.length === 0 && sellerIds.length > 0) {
+      const idFilter = sellerIds.map((id) => `"${id.replace(/"/g, "")}"`).join(",");
+      const sRes = await sbFetch(
+        env.url,
+        env.serviceKey,
+        `sellers?id=in.(${encodeURIComponent(idFilter)})&select=id,store_name,email,order_notification_email`
+      ).catch(() => null);
+      if (sRes && sRes.ok) {
+        const sRows = (await sRes.json()) as Array<{
+          id: string;
+          store_name?: string;
+          email?: string;
+          order_notification_email?: string;
+        }>;
+        resolvedContacts = sRows.map((s) => ({
+          sellerId: s.id,
+          storeName: s.store_name || "Marketplace Seller",
+          notificationEmail: (s.order_notification_email || s.email || "").trim(),
+        }));
+      }
+    }
+
+    if (resolvedPayouts.length === 0) {
+      const orderIds = params.orders.map((o) => o.id);
+      const oFilter = orderIds.map((id) => `"${id.replace(/"/g, "")}"`).join(",");
+      const pRes = await sbFetch(
+        env.url,
+        env.serviceKey,
+        `payout_ledger?order_id=in.(${encodeURIComponent(oFilter)})&select=*`
+      ).catch(() => null);
+      if (pRes && pRes.ok) {
+        const pRows = (await pRes.json()) as Array<Record<string, unknown>>;
+        resolvedPayouts = pRows.map((p) => ({
+          sellerId: String(p.seller_id ?? ""),
+          sellerName: String(p.seller_name ?? "Marketplace Seller"),
+          grossAmount: Number(p.gross_amount ?? 0),
+          commissionPct: Number(p.commission_pct ?? 0),
+          platformCommission: Number(p.platform_commission ?? 0),
+          deliveryFee: Number(p.delivery_fee ?? 0),
+          netSellerPayout: Number(p.net_seller_payout ?? 0),
+        }));
+      }
+    }
+  }
+
+  // 1. Notify each Seller
+  const sellerIdsToNotify = Array.from(
+    new Set([
+      ...resolvedPayouts.map((p) => p.sellerId),
+      ...resolvedContacts.map((c) => c.sellerId),
+    ].filter(Boolean))
+  );
+
+  for (const sellerId of sellerIdsToNotify) {
+    const contact = resolvedContacts.find((c) => c.sellerId === sellerId);
+    const sellerEmail = contact?.notificationEmail?.trim();
+    if (!sellerEmail) continue;
+
+    const p = resolvedPayouts.find((x) => x.sellerId === sellerId);
+    const storeName = p?.sellerName || contact?.storeName || "Seller";
+    const sellerItems = allItems.filter((i) => i.sellerId === sellerId);
+    const itemsText = sellerItems
+      .map(
+        (i) =>
+          `- ${i.title} (${i.variantLabel}) x ${i.quantity} = ${formatPrice(i.price * i.quantity)}`
+      )
+      .join("\n");
+
+    const subject = `[${appConfig.appName}] New Order ${primary.id} (${primary.paymentStatus}) — Pack & Dispatch`;
+    const text = [
+      `Hello ${storeName},`,
+      `You have a new order ${primary.id} (${primary.paymentMethod} • ${primary.paymentStatus}).`,
+      `Items:\n${itemsText}`,
+      `Customer: ${primary.customerName} (${primary.customerPhone})`,
+      `Deliver To: ${addrLine}`,
+      p
+        ? `Gross: ${formatPrice(p.grossAmount)} | Commission (${p.commissionPct}%): -${formatPrice(p.platformCommission)} | Shipping: -${formatPrice(p.deliveryFee)} | Net Payout: ${formatPrice(p.netSellerPayout)}`
+        : `Order Total: ${formatPrice(combinedTotal)}`,
+    ].join("\n\n");
+
+    const html = `
+      <h2>New Order Received: ${primary.id}</h2>
+      <p><strong>Store:</strong> ${storeName} • <strong>Payment:</strong> ${primary.paymentMethod} (${primary.paymentStatus})</p>
+      <p><strong>Items:</strong><br/>${itemsText.replace(/\n/g, "<br/>")}</p>
+      <p><strong>Customer:</strong> ${primary.customerName} (${primary.customerPhone})<br/><strong>Address:</strong> ${addrLine}</p>
+      ${
+        p
+          ? `<hr /><p><strong>Gross:</strong> ${formatPrice(p.grossAmount)} | <strong>Commission (${p.commissionPct}%):</strong> −${formatPrice(p.platformCommission)} | <strong>Shipping:</strong> −${formatPrice(p.deliveryFee)}</p><p><strong>Your Net Payout:</strong> ${formatPrice(p.netSellerPayout)}</p>`
+          : ""
+      }
+      <p style="color:#6B7280;font-size:12px;margin-top:16px;">${appConfig.appName} — ${appConfig.tagline}</p>
+    `;
+
+    const res = await sendEmailMessage({ to: sellerEmail, subject, html, text });
+    results.push({
+      recipient: sellerEmail,
+      role: "seller",
+      provider: res.provider,
+      sent: res.sent,
+      error: res.error,
+    });
+  }
+
+  // 2. Notify Platform Owner (env var only — never exposed to client)
+  const ownerEmail = getOwnerNotificationEmail();
+  const sellerSummary = resolvedPayouts
+    .map(
+      (p) =>
+        `${p.sellerName}: Gross ${formatPrice(p.grossAmount)}, Commission (${p.commissionPct}%) ${formatPrice(p.platformCommission)}, Shipping ${formatPrice(p.deliveryFee)}, Net ${formatPrice(p.netSellerPayout)}`
+    )
+    .join("\n");
+
+  const ownerSubject = `[${appConfig.appName}] New Order Alert: ${primary.id} (${formatPrice(combinedTotal)} • ${primary.paymentStatus})`;
+  const ownerText = [
+    `New Order ${primary.id} via ${primary.paymentMethod} (${primary.paymentStatus})`,
+    `Customer: ${primary.customerName} (${primary.customerPhone})`,
+    `Address: ${addrLine}`,
+    `Order Total: ${formatPrice(combinedTotal)}`,
+    `Seller Breakdown:\n${sellerSummary || "Storefront items"}`,
+  ].join("\n\n");
+  const ownerHtml = `
+    <h2>New Platform Order: ${primary.id}</h2>
+    <p><strong>Total:</strong> ${formatPrice(combinedTotal)} • <strong>Payment:</strong> ${primary.paymentMethod} (${primary.paymentStatus})</p>
+    <p><strong>Customer:</strong> ${primary.customerName} (${primary.customerPhone})<br/><strong>Address:</strong> ${addrLine}</p>
+    <hr />
+    <p><strong>Seller &amp; Margin Breakdown:</strong><br/>${(sellerSummary || "Storefront items").replace(/\n/g, "<br/>")}</p>
+    <p style="color:#6B7280;font-size:12px;margin-top:16px;">${appConfig.appName} — ${appConfig.tagline}</p>
+  `;
+  const ownerRes = await sendEmailMessage({
+    to: ownerEmail,
+    subject: ownerSubject,
+    html: ownerHtml,
+    text: ownerText,
+  });
+  results.push({
+    recipient: "OWNER_EMAIL",
+    role: "owner",
+    provider: ownerRes.provider,
+    sent: ownerRes.sent,
+    error: ownerRes.error,
+  });
+
+  // 3. Notify Customer if email is present
+  const custEmail = primary.customerEmail?.trim();
+  if (custEmail) {
+    const itemsText = allItems
+      .map(
+        (i) =>
+          `- ${i.title} (${i.variantLabel}) x ${i.quantity} = ${formatPrice(i.price * i.quantity)}`
+      )
+      .join("\n");
+    const custSubject = `[${appConfig.appName}] Order Confirmed: ${primary.id}`;
+    const custText = [
+      `Hi ${primary.customerName},`,
+      `Thank you for shopping with ${appConfig.appName}! Your order ${primary.id} has been received.`,
+      `Payment: ${primary.paymentMethod} (${primary.paymentStatus})`,
+      `Total: ${formatPrice(combinedTotal)}`,
+      `Items:\n${itemsText}`,
+      `Delivering to: ${addrLine}`,
+      `Track your order at https://easely.store/orders/${primary.id}`,
+      `${appConfig.appName} — ${appConfig.tagline}`,
+    ].join("\n\n");
+    const custHtml = `
+      <h2>Order Confirmed: ${primary.id}</h2>
+      <p>Hi ${primary.customerName}, thank you for shopping with <strong>${appConfig.appName}</strong>!</p>
+      <p><strong>Total:</strong> ${formatPrice(combinedTotal)} • <strong>Payment:</strong> ${primary.paymentMethod} (${primary.paymentStatus})</p>
+      <p><strong>Items:</strong><br/>${itemsText.replace(/\n/g, "<br/>")}</p>
+      <p><strong>Delivering to:</strong> ${addrLine}</p>
+      <p><a href="https://easely.store/orders/${primary.id}">Track Your Order →</a></p>
+      <p style="color:#6B7280;font-size:12px;margin-top:16px;">${appConfig.appName} — ${appConfig.tagline}</p>
+    `;
+    const custRes = await sendEmailMessage({
+      to: custEmail,
+      subject: custSubject,
+      html: custHtml,
+      text: custText,
+    });
+    results.push({
+      recipient: custEmail,
+      role: "customer",
+      provider: custRes.provider,
+      sent: custRes.sent,
+      error: custRes.error,
+    });
+  }
+
+  return { ok: results.some((r) => r.sent), results };
+}
+
+export async function finalizePrepaidOrder(params: {
+  gatewayOrderId?: string;
+  gatewayPaymentId?: string;
+  orderId?: string;
+  source: "client_verify" | "webhook" | "admin_sync";
+}): Promise<{
+  ok: boolean;
+  alreadyPaid?: boolean;
+  orderId?: string;
+  orderIds?: string[];
+  emailResults?: Array<{ recipient: string; role: string; provider: string; sent: boolean; error?: string }>;
+  error?: string;
+}> {
+  const env = getSupabaseEnv();
+  if (!env) {
+    return { ok: false, error: "Database not configured" };
+  }
+
+  // Locate matching order row(s)
+  let rows: Array<Record<string, unknown>> = [];
+  if (params.orderId) {
+    const basePrefix = params.orderId.replace(/-\d+$/, "");
+    const r = await sbFetch(
+      env.url,
+      env.serviceKey,
+      `orders?or=(id.eq.${encodeURIComponent(params.orderId)},id.like.${encodeURIComponent(`${basePrefix}-%`)})&select=*`
+    );
+    if (r.ok) rows = (await r.json()) as Array<Record<string, unknown>>;
+  }
+
+  if (rows.length === 0 && params.gatewayOrderId) {
+    const r = await sbFetch(
+      env.url,
+      env.serviceKey,
+      `orders?address->>_gatewayOrderId=eq.${encodeURIComponent(params.gatewayOrderId)}&select=*`
+    );
+    if (r.ok) rows = (await r.json()) as Array<Record<string, unknown>>;
+  }
+
+  if (rows.length === 0) {
+    console.error("[ORDER_FINALIZE_ERROR] Order not found", {
+      orderId: params.orderId,
+      gatewayOrderId: params.gatewayOrderId,
+      source: params.source,
+    });
+    return { ok: false, error: "Order not found for payment" };
+  }
+
+  const allAlreadyPaid = rows.every((row) => row.payment_status === "Paid");
+  if (allAlreadyPaid) {
+    return {
+      ok: true,
+      alreadyPaid: true,
+      orderId: String(rows[0].id),
+      orderIds: rows.map((r) => String(r.id)),
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  const timeLabel = new Date().toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  // Deduct stock exactly once if not already deducted at order creation
+  const itemsNeedingStock = rows.flatMap((row) => {
+    const addr = (row.address ?? {}) as Record<string, unknown>;
+    if (addr._stockDeducted === true) return [];
+    return Array.isArray(row.items)
+      ? (row.items as Array<{ productId: string; variantId: string; quantity: number }>)
+      : [];
+  });
+
+  if (itemsNeedingStock.length > 0) {
+    const stockRes = await adjustProductStockServer(
+      env.url,
+      env.serviceKey,
+      itemsNeedingStock,
+      -1
+    );
+    if (!stockRes.ok) {
+      console.error("[ORDER_FINALIZE_STOCK_WARNING]", stockRes.error, {
+        orderIds: rows.map((r) => r.id),
+      });
+    }
+  }
+
+  // Mark every split order Paid + Confirmed idempotently
+  const normalizedForEmail: Array<{
+    id: string;
+    customerName: string;
+    customerPhone: string;
+    customerEmail?: string;
+    total: number;
+    paymentMethod: string;
+    paymentStatus: string;
+    address: Record<string, string>;
+    items: Array<{
+      sellerId: string;
+      title: string;
+      variantLabel: string;
+      quantity: number;
+      price: number;
+    }>;
+  }> = [];
+
+  for (const row of rows) {
+    const rowId = String(row.id);
+    const prevAddr = (row.address ?? {}) as Record<string, unknown>;
+    const prevTimeline = Array.isArray(row.timeline) ? row.timeline : [];
+    const nextStatus =
+      row.status === "Pending" || row.status === "Pending Payment"
+        ? "Confirmed"
+        : String(row.status);
+
+    const nextAddr: Record<string, unknown> = {
+      ...prevAddr,
+      _stockDeducted: true,
+      _paidAt: prevAddr._paidAt || nowIso,
+      _paidSource: prevAddr._paidSource || params.source,
+      ...(params.gatewayOrderId ? { _gatewayOrderId: params.gatewayOrderId } : {}),
+      ...(params.gatewayPaymentId ? { _gatewayPaymentId: params.gatewayPaymentId } : {}),
+    };
+
+    const nextTimeline = [
+      ...prevTimeline,
+      {
+        status: nextStatus,
+        timestamp: timeLabel,
+        note: `Prepaid payment confirmed (${params.gatewayPaymentId || params.source})`,
+      },
+    ];
+
+    await sbFetch(
+      env.url,
+      env.serviceKey,
+      `orders?id=eq.${encodeURIComponent(rowId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          payment_status: "Paid",
+          status: nextStatus,
+          address: nextAddr,
+          timeline: nextTimeline,
+        }),
+      }
+    );
+
+    normalizedForEmail.push({
+      id: rowId,
+      customerName: String(row.customer_name ?? ""),
+      customerPhone: String(row.customer_phone ?? ""),
+      customerEmail:
+        typeof prevAddr._customerEmail === "string" ? prevAddr._customerEmail : undefined,
+      total: Number(row.total ?? 0),
+      paymentMethod: String(row.payment_method ?? "UPI"),
+      paymentStatus: "Paid",
+      address: prevAddr as Record<string, string>,
+      items: Array.isArray(row.items)
+        ? (row.items as Array<{
+            sellerId: string;
+            title: string;
+            variantLabel: string;
+            quantity: number;
+            price: number;
+          }>)
+        : [],
+    });
+  }
+
+  // Send emails once (if not previously notified)
+  const firstAddr = (rows[0].address ?? {}) as Record<string, unknown>;
+  let emailResults: Array<{
+    recipient: string;
+    role: string;
+    provider: string;
+    sent: boolean;
+    error?: string;
+  }> = [];
+
+  if (!firstAddr._emailNotifiedAt) {
+    const emailOut = await sendOrderConfirmationEmails({ orders: normalizedForEmail });
+    emailResults = emailOut.results;
+    const anySent = emailOut.results.some((r) => r.sent);
+    const errors = emailOut.results
+      .filter((r) => !r.sent && r.error)
+      .map((r) => `${r.role}: ${r.error}`)
+      .join("; ");
+
+    await sbFetch(
+      env.url,
+      env.serviceKey,
+      `orders?id=eq.${encodeURIComponent(String(rows[0].id))}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          address: {
+            ...firstAddr,
+            _stockDeducted: true,
+            _paidAt: nowIso,
+            _paidSource: params.source,
+            ...(params.gatewayOrderId ? { _gatewayOrderId: params.gatewayOrderId } : {}),
+            ...(params.gatewayPaymentId ? { _gatewayPaymentId: params.gatewayPaymentId } : {}),
+            ...(anySent ? { _emailNotifiedAt: nowIso } : {}),
+            ...(errors ? { _emailError: errors.slice(0, 400) } : {}),
+          },
+        }),
+      }
+    );
+
+    const custEmail =
+      typeof firstAddr._customerEmail === "string" ? firstAddr._customerEmail : "";
+    if (custEmail) {
+      void sendPushNotification(custEmail, {
+        title: `Order ${rows[0].id} Confirmed`,
+        body: "Your payment has been received and your order is confirmed!",
+        url: `/orders/${rows[0].id}`,
+      });
+    }
+  }
+
+  return {
+    ok: true,
+    alreadyPaid: false,
+    orderId: String(rows[0].id),
+    orderIds: rows.map((r) => String(r.id)),
+    emailResults,
+  };
+}
+
+export async function clearServerCartForUser(userKey?: string) {
+  if (!userKey) return;
+  const env = getSupabaseEnv();
+  if (!env) return;
+  try {
+    await sbFetch(
+      env.url,
+      env.serviceKey,
+      `product_reports?id=eq.${encodeURIComponent(`UST-${userKey.toLowerCase()}`)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({}),
+      }
+    );
+  } catch {
+    // non-fatal
+  }
+}
+
+export type OrderWithGateway = Order & {
+  payouts?: PayoutLedgerEntry[];
+};

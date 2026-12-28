@@ -164,6 +164,20 @@ export async function GET() {
             typeof addr._referralSource === "string"
               ? addr._referralSource
               : undefined,
+          gatewayOrderId:
+            typeof addr._gatewayOrderId === "string"
+              ? addr._gatewayOrderId
+              : undefined,
+          gatewayPaymentId:
+            typeof addr._gatewayPaymentId === "string"
+              ? addr._gatewayPaymentId
+              : undefined,
+          emailNotifiedAt:
+            typeof addr._emailNotifiedAt === "string"
+              ? addr._emailNotifiedAt
+              : undefined,
+          emailError:
+            typeof addr._emailError === "string" ? addr._emailError : undefined,
           };
         }),
         payoutLedger: (payoutLedger as Array<Record<string, unknown>>).map((p) => ({

@@ -122,6 +122,8 @@ interface StoreContextValue {
     address: Address;
     paymentMethod: PaymentMethod;
     deliverySlot: string;
+    gatewayOrderId?: string;
+    precreatePendingPayment?: boolean;
   }) => Order;
   submitReport: (params: {
     productId: string;
@@ -1124,10 +1126,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       address,
       paymentMethod,
       deliverySlot,
+      gatewayOrderId,
+      precreatePendingPayment,
     }: {
       address: Address;
       paymentMethod: PaymentMethod;
       deliverySlot: string;
+      gatewayOrderId?: string;
+      precreatePendingPayment?: boolean;
     }): Order => {
       const items = cart
         .map((item) => {
@@ -1183,20 +1189,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           cartTotals.subtotal - cartTotals.couponDiscount + deliveryCalc.fee
         ),
         paymentMethod,
-        paymentStatus: paymentMethod === "COD" ? "Pending" : "Paid",
-        status: "Pending",
+        paymentStatus: "Pending",
+        status: precreatePendingPayment ? "Pending Payment" : "Pending",
+        gatewayOrderId,
         etaText: selectedZone.etaText,
         deliverySlot,
         referralSource: getStoredReferral(),
         createdAt: now,
         timeline: [
           {
-            status: "Pending",
+            status: precreatePendingPayment ? "Pending Payment" : "Pending",
             timestamp: now,
-            note:
-              paymentMethod === "COD"
+            note: precreatePendingPayment
+              ? "Awaiting online payment confirmation"
+              : paymentMethod === "COD"
                 ? "Order placed (Cash on Delivery)"
-                : `Order placed & paid via ${paymentMethod}`,
+                : `Order placed via ${paymentMethod}`,
           },
         ],
       };
@@ -1258,8 +1266,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           deliveryReason: deliveryCalc.reason,
           total: Math.max(0, sums.gross - sellerCouponDiscount + sellerDeliveryFee),
           paymentMethod,
-          paymentStatus: paymentMethod === "COD" ? "Pending" : "Paid",
-          status: "Pending",
+          paymentStatus: "Pending",
+          status: precreatePendingPayment ? "Pending Payment" : "Pending",
+          gatewayOrderId,
           etaText: selectedZone.etaText,
           deliverySlot,
           referralSource: getStoredReferral(),
@@ -1267,9 +1276,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           sellerId,
           timeline: [
             {
-              status: "Pending",
+              status: precreatePendingPayment ? "Pending Payment" : "Pending",
               timestamp: now,
-              note: "Order placed",
+              note: precreatePendingPayment
+                ? "Awaiting online payment confirmation"
+                : "Order placed",
             },
           ],
         };
@@ -1309,60 +1320,57 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
       );
 
-      updateSnapshot((prev) => ({
-        ...prev,
-        orders: [...splitOrders, ...prev.orders],
-        payoutLedger: [...newPayouts, ...prev.payoutLedger],
-        // Decrement stock on ordered variants
-        products: prev.products.map((p) => ({
-          ...p,
-          variants: p.variants.map((v) => {
-            const ordered = items.find(
-              (i) => i.productId === p.id && i.variantId === v.id
-            );
-            return ordered
-              ? { ...v, stock: Math.max(0, v.stock - ordered.quantity) }
-              : v;
-          }),
-        })),
-      }));
+      if (!precreatePendingPayment) {
+        updateSnapshot((prev) => ({
+          ...prev,
+          orders: [...splitOrders, ...prev.orders],
+          payoutLedger: [...newPayouts, ...prev.payoutLedger],
+          // Decrement stock on ordered variants
+          products: prev.products.map((p) => ({
+            ...p,
+            variants: p.variants.map((v) => {
+              const ordered = items.find(
+                (i) => i.productId === p.id && i.variantId === v.id
+              );
+              return ordered
+                ? { ...v, stock: Math.max(0, v.stock - ordered.quantity) }
+                : v;
+            }),
+          })),
+        }));
+      }
 
-      // Persist orders, payout ledger, and atomic stock deduction to Supabase
+      // Persist orders & payout ledger to Supabase (server deducts stock & sends emails for COD)
       fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orders: splitOrders, payouts: newPayouts }),
-      }).catch(() => undefined);
+        body: JSON.stringify({
+          orders: splitOrders,
+          payouts: newPayouts,
+          precreatePendingPayment: Boolean(precreatePendingPayment),
+        }),
+      })
+        .then(async (res) => {
+          if (!res.ok) {
+            const errText = await res.text().catch(() => "");
+            console.error("[ORDER_SYNC_ERROR]", res.status, errText);
+          }
+        })
+        .catch((err) => {
+          console.error("[ORDER_SYNC_NETWORK_ERROR]", err);
+        });
 
-      clearCart();
       const primaryOrder = splitOrders[0] ?? order;
-      if (typeof window !== "undefined") {
-        try {
-          sessionStorage.setItem("easely_last_placed_order", primaryOrder.id);
-        } catch {
-          // ignore storage failures
+      if (!precreatePendingPayment) {
+        clearCart();
+        if (typeof window !== "undefined") {
+          try {
+            sessionStorage.setItem("easely_last_placed_order", primaryOrder.id);
+          } catch {
+            // ignore storage failures
+          }
         }
       }
-
-      // Trigger dual order notification emails (Seller + Platform Owner)
-      const sellerContacts = newPayouts.map((p) => {
-        const s = snapshot.sellers.find((x) => x.id === p.sellerId);
-        return {
-          sellerId: p.sellerId,
-          storeName: p.sellerName,
-          notificationEmail: s?.orderNotificationEmail || s?.email || "",
-        };
-      });
-      fetch("/api/notifications/email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "order_placed",
-          order: primaryOrder,
-          payouts: newPayouts,
-          sellerContacts,
-        }),
-      }).catch(() => undefined);
 
       return primaryOrder;
     },
