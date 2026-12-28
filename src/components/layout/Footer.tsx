@@ -52,7 +52,7 @@ export function Footer() {
               </span>
             </div>
             <p className="mt-2 text-xs leading-relaxed text-[#6B7280]">
-              {appConfig.tagline}. {appConfig.companyLegalName}
+              {appConfig.tagline} {appConfig.companyLegalName}
             </p>
             <p className="mt-2 text-[11px] text-[#6B7280]">
               {appConfig.companyAddress}

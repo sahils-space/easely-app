@@ -63,7 +63,10 @@ export function EaselyGoogleSignInScreen({
         <h1 className="mt-4 text-2xl font-black tracking-tight text-[#111827]">
           Welcome to {platformSettings.appName}
         </h1>
-        <p className="mt-1.5 text-xs font-medium leading-relaxed text-[#6B7280] sm:text-sm">
+        <p className="mt-1 text-xs font-bold text-[#00796B]">
+          {appConfig.tagline}
+        </p>
+        <p className="mt-1 text-xs font-medium leading-relaxed text-[#6B7280] sm:text-sm">
           Sign in with your Google account to start shopping
         </p>
 

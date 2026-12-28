@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: appConfig.appName,
     short_name: appConfig.shortName,
-    description: `${appConfig.appName} — ${appConfig.tagline}. Shop verified local & official stores across India.`,
+    description: `${appConfig.appName} — ${appConfig.tagline} Shop verified local & official stores across India.`,
     start_url: "/",
     display: "standalone",
     background_color: "#F7F8FA",

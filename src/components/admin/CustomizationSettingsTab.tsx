@@ -108,7 +108,7 @@ export function CustomizationSettingsTab() {
     e.preventDefault();
     updatePlatformSettings({
       appName: appName.trim() || "Easely",
-      tagline: tagline.trim() || "Fast Dispatch & Everything Else",
+      tagline: tagline.trim() || "Your Everyday Marketplace.",
       supportPhone: supportPhone.trim() || "+91 96226 05714",
       supportWhatsApp: supportWhatsApp.trim() || "919622605714",
       primaryColor: primaryColor || "#0C831F",

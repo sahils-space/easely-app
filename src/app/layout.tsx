@@ -13,16 +13,16 @@ export const metadata: Metadata = {
     canonical: "/",
   },
   title: {
-    default: `${appConfig.appName} — Shop Books, Electronics, Fashion & Daily Essentials`,
+    default: `${appConfig.appName} — Your Everyday Marketplace`,
     template: `%s | ${appConfig.appName}`,
   },
-  description: `${appConfig.appName}: Shop books, electronics, fashion & daily essentials from verified local & official brand stores across Jammu & Kashmir and India.`,
+  description: `${appConfig.appName} — ${appConfig.tagline} Shop books, electronics, fashion & daily essentials from verified local & official brand stores across Jammu & Kashmir and India.`,
   manifest: "/manifest.webmanifest",
   openGraph: {
     type: "website",
     siteName: appConfig.appName,
-    title: `${appConfig.appName} — Shop Books, Electronics, Fashion & Daily Essentials`,
-    description: `${appConfig.appName}: Shop books, electronics, fashion & daily essentials from verified local & official brand stores across India.`,
+    title: `${appConfig.appName} — Your Everyday Marketplace`,
+    description: `${appConfig.appName} — ${appConfig.tagline} Shop verified local & official brand stores across India.`,
     url: "https://easely.store",
     images: [
       {
@@ -35,8 +35,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: `${appConfig.appName} — Shop Books, Electronics, Fashion & Daily Essentials`,
-    description: `${appConfig.appName}: Shop books, electronics, fashion & daily essentials from verified local & official brand stores.`,
+    title: `${appConfig.appName} — Your Everyday Marketplace`,
+    description: `${appConfig.appName} — ${appConfig.tagline} Shop verified local & official brand stores.`,
     images: ["/icons/icon-512.svg"],
   },
 };

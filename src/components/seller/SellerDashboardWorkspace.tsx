@@ -1362,6 +1362,9 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
                   )}
                 </div>
               )}
+              <p className="pt-2 text-center text-[10px] font-semibold text-[#6B7280]">
+                {appConfig.appName} — {appConfig.tagline}
+              </p>
             </div>
 
             <div className="no-print flex gap-2 border-t border-[#E5E7EB] pt-4">
