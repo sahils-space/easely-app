@@ -10,7 +10,6 @@ import {
   adjustProductStockServer,
   ensurePayoutLedgerRecord,
   sendOrderConfirmationEmails,
-  sendPayoutNotificationEmails,
 } from "@/lib/orderFinalizer";
 
 export const dynamic = "force-dynamic";
@@ -345,20 +344,13 @@ export async function POST(req: NextRequest) {
         address: row.address,
         items: row.items,
       }));
+      for (const row of dbOrders) {
+        await ensurePayoutLedgerRecord(row);
+      }
       const emailOut = await sendOrderConfirmationEmails({
         orders: emailPayloadOrders,
         payouts,
       });
-      for (const row of dbOrders) {
-        const payoutRec = await ensurePayoutLedgerRecord(row);
-        if (payoutRec) {
-          await sendPayoutNotificationEmails({
-            payout: payoutRec,
-            paymentMethod: row.payment_method,
-            paymentStatus: row.payment_status,
-          });
-        }
-      }
       if (emailOut.results.some((r) => r.sent)) {
         await sbFetch(
           env.url,

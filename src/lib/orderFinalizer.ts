@@ -335,6 +335,45 @@ export async function sendOrderConfirmationEmails(params: {
     ].filter(Boolean))
   );
 
+  const renderLedgerBox = (p: {
+    grossAmount: number;
+    commissionPct: number;
+    platformCommission: number;
+    deliveryFee: number;
+    netSellerPayout: number;
+  }) => `
+    <div style="margin-top:16px;border:1px solid #E5E7EB;border-radius:12px;padding:14px 16px;background:#F9FAFB;font-family:Arial,sans-serif;">
+      <p style="margin:0 0 10px;font-size:13px;font-weight:800;color:#111827;text-transform:uppercase;letter-spacing:0.4px;">
+        Payment &amp; Payout Ledger
+      </p>
+      <table style="width:100%;border-collapse:collapse;font-size:14px;">
+        <tr>
+          <td style="padding:5px 0;color:#374151;">Gross Order Amount</td>
+          <td style="padding:5px 0;text-align:right;font-weight:800;color:#111827;">${formatPrice(p.grossAmount)}</td>
+        </tr>
+        <tr>
+          <td style="padding:5px 0;color:#374151;">Shipping Deduction</td>
+          <td style="padding:5px 0;text-align:right;font-weight:800;color:#D97706;">−${formatPrice(p.deliveryFee)}</td>
+        </tr>
+        <tr>
+          <td style="padding:5px 0;color:#374151;">Easely Commission (${p.commissionPct}%)</td>
+          <td style="padding:5px 0;text-align:right;font-weight:800;color:#1D4ED8;">−${formatPrice(p.platformCommission)}</td>
+        </tr>
+        <tr>
+          <td colspan="2" style="border-top:1px dashed #D1D5DB;padding-top:8px;"></td>
+        </tr>
+        <tr>
+          <td style="padding:6px 8px;background:#ECFDF5;border-radius:8px 0 0 8px;font-weight:800;color:#065F46;font-size:15px;">
+            Net Amount Seller Gets
+          </td>
+          <td style="padding:6px 8px;background:#ECFDF5;border-radius:0 8px 8px 0;text-align:right;font-weight:900;color:#047857;font-size:16px;">
+            ${formatPrice(p.netSellerPayout)}
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+
   for (const sellerId of sellerIdsToNotify) {
     const contact = resolvedContacts.find((c) => c.sellerId === sellerId);
     const sellerEmail = contact?.notificationEmail?.trim();
@@ -358,21 +397,25 @@ export async function sendOrderConfirmationEmails(params: {
       `Customer: ${primary.customerName} (${primary.customerPhone})`,
       `Deliver To: ${addrLine}`,
       p
-        ? `Gross: ${formatPrice(p.grossAmount)} | Commission (${p.commissionPct}%): -${formatPrice(p.platformCommission)} | Shipping: -${formatPrice(p.deliveryFee)} | Net Payout: ${formatPrice(p.netSellerPayout)}`
+        ? `PAYMENT LEDGER:\nGross Amount: ${formatPrice(p.grossAmount)}\nShipping Deduction: -${formatPrice(p.deliveryFee)}\nEasely Commission (${p.commissionPct}%): -${formatPrice(p.platformCommission)}\nNet Amount Seller Gets: ${formatPrice(p.netSellerPayout)}`
         : `Order Total: ${formatPrice(combinedTotal)}`,
     ].join("\n\n");
 
     const html = `
-      <h2>New Order Received: ${primary.id}</h2>
-      <p><strong>Store:</strong> ${storeName} • <strong>Payment:</strong> ${primary.paymentMethod} (${primary.paymentStatus})</p>
-      <p><strong>Items:</strong><br/>${itemsText.replace(/\n/g, "<br/>")}</p>
-      <p><strong>Customer:</strong> ${primary.customerName} (${primary.customerPhone})<br/><strong>Address:</strong> ${addrLine}</p>
-      ${
-        p
-          ? `<hr /><p><strong>Gross:</strong> ${formatPrice(p.grossAmount)} | <strong>Commission (${p.commissionPct}%):</strong> −${formatPrice(p.platformCommission)} | <strong>Shipping:</strong> −${formatPrice(p.deliveryFee)}</p><p><strong>Your Net Payout:</strong> ${formatPrice(p.netSellerPayout)}</p>`
-          : ""
-      }
-      <p style="color:#6B7280;font-size:12px;margin-top:16px;">${appConfig.appName} — ${appConfig.tagline}</p>
+      <div style="font-family:Arial,sans-serif;max-width:560px;color:#111827;">
+        <h2 style="margin:0 0 8px;color:#00796B;">New Order Received: ${primary.id}</h2>
+        <p style="margin:0 0 12px;font-size:14px;">
+          <strong>Store:</strong> ${storeName} &nbsp;•&nbsp;
+          <strong>Payment:</strong> <span style="font-weight:800;color:#047857;">${primary.paymentMethod} (${primary.paymentStatus})</span>
+        </p>
+        <p style="margin:0 0 12px;font-size:14px;"><strong>Items:</strong><br/>${itemsText.replace(/\n/g, "<br/>")}</p>
+        <p style="margin:0 0 12px;font-size:14px;">
+          <strong>Customer:</strong> ${primary.customerName} (${primary.customerPhone})<br/>
+          <strong>Deliver To:</strong> ${addrLine}
+        </p>
+        ${p ? renderLedgerBox(p) : ""}
+        <p style="color:#6B7280;font-size:12px;margin-top:16px;">${appConfig.appName} — ${appConfig.tagline}</p>
+      </div>
     `;
 
     const res = await sendEmailMessage({ to: sellerEmail, subject, html, text });
@@ -390,9 +433,20 @@ export async function sendOrderConfirmationEmails(params: {
   const sellerSummary = resolvedPayouts
     .map(
       (p) =>
-        `${p.sellerName}: Gross ${formatPrice(p.grossAmount)}, Commission (${p.commissionPct}%) ${formatPrice(p.platformCommission)}, Shipping ${formatPrice(p.deliveryFee)}, Net ${formatPrice(p.netSellerPayout)}`
+        `${p.sellerName}: Gross ${formatPrice(p.grossAmount)}, Shipping -${formatPrice(p.deliveryFee)}, Easely Commission (${p.commissionPct}%) -${formatPrice(p.platformCommission)}, Net Seller Gets ${formatPrice(p.netSellerPayout)}`
     )
     .join("\n");
+
+  const ownerLedgerBlocks = resolvedPayouts.length
+    ? resolvedPayouts
+        .map(
+          (p) => `
+            <p style="margin:14px 0 4px;font-size:13px;font-weight:800;color:#111827;">Seller: ${p.sellerName}</p>
+            ${renderLedgerBox(p)}
+          `
+        )
+        .join("")
+    : "";
 
   const ownerSubject = `[${appConfig.appName}] New Order Alert: ${primary.id} (${formatPrice(combinedTotal)} • ${primary.paymentStatus})`;
   const ownerText = [
@@ -400,15 +454,22 @@ export async function sendOrderConfirmationEmails(params: {
     `Customer: ${primary.customerName} (${primary.customerPhone})`,
     `Address: ${addrLine}`,
     `Order Total: ${formatPrice(combinedTotal)}`,
-    `Seller Breakdown:\n${sellerSummary || "Storefront items"}`,
+    `Payment & Payout Ledger:\n${sellerSummary || "Storefront items"}`,
   ].join("\n\n");
   const ownerHtml = `
-    <h2>New Platform Order: ${primary.id}</h2>
-    <p><strong>Total:</strong> ${formatPrice(combinedTotal)} • <strong>Payment:</strong> ${primary.paymentMethod} (${primary.paymentStatus})</p>
-    <p><strong>Customer:</strong> ${primary.customerName} (${primary.customerPhone})<br/><strong>Address:</strong> ${addrLine}</p>
-    <hr />
-    <p><strong>Seller &amp; Margin Breakdown:</strong><br/>${(sellerSummary || "Storefront items").replace(/\n/g, "<br/>")}</p>
-    <p style="color:#6B7280;font-size:12px;margin-top:16px;">${appConfig.appName} — ${appConfig.tagline}</p>
+    <div style="font-family:Arial,sans-serif;max-width:560px;color:#111827;">
+      <h2 style="margin:0 0 8px;color:#00796B;">New Platform Order: ${primary.id}</h2>
+      <p style="margin:0 0 12px;font-size:14px;">
+        <strong>Order Total:</strong> <span style="font-weight:900;color:#111827;">${formatPrice(combinedTotal)}</span> &nbsp;•&nbsp;
+        <strong>Payment:</strong> <span style="font-weight:800;color:#047857;">${primary.paymentMethod} (${primary.paymentStatus})</span>
+      </p>
+      <p style="margin:0 0 12px;font-size:14px;">
+        <strong>Customer:</strong> ${primary.customerName} (${primary.customerPhone})<br/>
+        <strong>Address:</strong> ${addrLine}
+      </p>
+      ${ownerLedgerBlocks}
+      <p style="color:#6B7280;font-size:12px;margin-top:16px;">${appConfig.appName} — ${appConfig.tagline}</p>
+    </div>
   `;
   const ownerRes = await sendEmailMessage({
     to: ownerEmail,
@@ -852,25 +913,23 @@ export async function finalizePrepaidOrder(params: {
   }> = [];
 
   if (!firstAddr._emailNotifiedAt) {
-    const emailOut = await sendOrderConfirmationEmails({ orders: normalizedForEmail });
+    // Ensure every order has its own payout_ledger row BEFORE sending the combined Order + Ledger email
+    const ensuredPayouts: ServerPayoutRecord[] = [];
+    for (const row of rows) {
+      const payoutRec = await ensurePayoutLedgerRecord(row);
+      if (payoutRec) ensuredPayouts.push(payoutRec);
+    }
+
+    const emailOut = await sendOrderConfirmationEmails({
+      orders: normalizedForEmail,
+      payouts: ensuredPayouts,
+    });
     emailResults = emailOut.results;
     const anySent = emailOut.results.some((r) => r.sent);
     const errors = emailOut.results
       .filter((r) => !r.sent && r.error)
       .map((r) => `${r.role}: ${r.error}`)
       .join("; ");
-
-    // Ensure every order has its own payout_ledger row and send separate payout notification emails
-    for (const row of rows) {
-      const payoutRec = await ensurePayoutLedgerRecord(row);
-      if (payoutRec) {
-        await sendPayoutNotificationEmails({
-          payout: payoutRec,
-          paymentMethod: String(row.payment_method ?? "UPI"),
-          paymentStatus: "Paid",
-        });
-      }
-    }
 
     await sbFetch(
       env.url,
