@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -85,7 +85,7 @@ export default function CheckoutPage() {
   const [addrError, setAddrError] = useState<string | null>(null);
   const [orderError, setOrderError] = useState<string | null>(null);
 
-  const [deliverySlot] = useState("Fast Dispatch · Pan-India & J&K");
+  const [deliverySlot] = useState("Standard Dispatch");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("COD");
   const [rzpOrder, setRzpOrder] = useState<{ open: boolean; orderId: string } | null>(
     null
@@ -97,6 +97,37 @@ export default function CheckoutPage() {
     msg: string;
   } | null>(null);
   const [validatingCoupon, setValidatingCoupon] = useState(false);
+
+  const activeAddress: Address | undefined = useMemo(() => {
+    return (
+      customer.addresses.find((a) => a.id === selectedAddressId) ??
+      customer.addresses[0]
+    );
+  }, [customer.addresses, selectedAddressId]);
+
+  const cartLines = useMemo(() => {
+    return cart
+      .map((item) => {
+        const product = products.find((p) => p.id === item.productId);
+        const variant = product?.variants.find((v) => v.id === item.variantId);
+        if (!product || !variant) return null;
+        return { item, product, variant };
+      })
+      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+  }, [cart, products]);
+
+  const pausedCartItems = useMemo(() => {
+    const sellerMap = new Map(sellers.map((s) => [s.id, s]));
+    return cartLines.filter(({ product }) => {
+      const s = sellerMap.get(product.sellerId);
+      return Boolean(s && (s.isPaused || s.status !== "active"));
+    });
+  }, [cartLines, sellers]);
+
+  const crossSellProducts = useMemo(() => {
+    const inCartIds = new Set(cart.map((c) => c.productId));
+    return visibleProducts.filter((p) => !inCartIds.has(p.id)).slice(0, 8);
+  }, [visibleProducts, cart]);
 
   const handleApplyCouponServer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -144,37 +175,6 @@ export default function CheckoutPage() {
       setValidatingCoupon(false);
     }
   };
-
-  const activeAddress: Address | undefined = useMemo(() => {
-    return (
-      customer.addresses.find((a) => a.id === selectedAddressId) ??
-      customer.addresses[0]
-    );
-  }, [customer.addresses, selectedAddressId]);
-
-  const cartLines = useMemo(() => {
-    return cart
-      .map((item) => {
-        const product = products.find((p) => p.id === item.productId);
-        const variant = product?.variants.find((v) => v.id === item.variantId);
-        if (!product || !variant) return null;
-        return { item, product, variant };
-      })
-      .filter((x): x is NonNullable<typeof x> => Boolean(x));
-  }, [cart, products]);
-
-  const pausedCartItems = useMemo(() => {
-    const sellerMap = new Map(sellers.map((s) => [s.id, s]));
-    return cartLines.filter(({ product }) => {
-      const s = sellerMap.get(product.sellerId);
-      return Boolean(s && (s.isPaused || s.status !== "active"));
-    });
-  }, [cartLines, sellers]);
-
-  const crossSellProducts = useMemo(() => {
-    const inCartIds = new Set(cart.map((c) => c.productId));
-    return visibleProducts.filter((p) => !inCartIds.has(p.id)).slice(0, 8);
-  }, [visibleProducts, cart]);
 
   if (cartTotals.itemCount === 0) {
     return (
@@ -276,14 +276,13 @@ export default function CheckoutPage() {
     orderTotal: baseTotal,
     rules: platformSettings.codRules,
   });
-  const codFee = paymentMethod === "COD" && codCheck.eligible ? codCheck.handlingFee : 0;
+  const effectivePaymentMethod: PaymentMethod =
+    !codCheck.eligible && paymentMethod === "COD" ? "UPI" : paymentMethod;
+  const codFee =
+    effectivePaymentMethod === "COD" && codCheck.eligible
+      ? codCheck.handlingFee
+      : 0;
   const liveTotal = baseTotal + codFee;
-
-  useEffect(() => {
-    if (!codCheck.eligible && paymentMethod === "COD") {
-      setPaymentMethod("UPI");
-    }
-  }, [codCheck.eligible, paymentMethod]);
 
   const freeDeliveryProgressPct =
     liveDelivery.fee === 0 || liveDelivery.amountToFreeDelivery === 0
@@ -313,7 +312,7 @@ export default function CheckoutPage() {
     }
     const order = placeOrder({
       address: resolvedAddress,
-      paymentMethod,
+      paymentMethod: effectivePaymentMethod,
       deliverySlot,
     });
     router.push(`/orders/${order.id}?placed=1`);
@@ -366,7 +365,7 @@ export default function CheckoutPage() {
       }
     }
 
-    if (paymentMethod === "COD") {
+    if (effectivePaymentMethod === "COD") {
       finalizeOrder(resolvedAddress);
       return;
     }
@@ -889,7 +888,7 @@ export default function CheckoutPage() {
               className={`flex items-center gap-2.5 rounded-2xl border-2 p-2.5 text-left transition ${
                 !codCheck.eligible
                   ? "cursor-not-allowed border-[#E5E7EB] bg-gray-100 opacity-65"
-                  : paymentMethod === "COD"
+                  : effectivePaymentMethod === "COD"
                     ? "border-[#FF9900] bg-[#FFF3E0]/50"
                     : "border-[#F3F4F6] bg-[#F7F8FA]"
               }`}
@@ -915,7 +914,7 @@ export default function CheckoutPage() {
               type="button"
               onClick={() => setPaymentMethod("UPI")}
               className={`flex items-center gap-2.5 rounded-2xl border-2 p-2.5 text-left transition ${
-                paymentMethod !== "COD"
+                effectivePaymentMethod !== "COD"
                   ? "border-[#00B14F] bg-[#E6F9EE]/50"
                   : "border-[#F3F4F6] bg-[#F7F8FA]"
               }`}
@@ -947,7 +946,7 @@ export default function CheckoutPage() {
             </div>
           )}
 
-          {paymentMethod === "COD" && pausedCartItems.length === 0 && (
+          {effectivePaymentMethod === "COD" && pausedCartItems.length === 0 && (
             <div className="rounded-xl bg-[#EAF2FF] px-3 py-2 text-[11px] font-bold text-[#1E88E5]">
               Please keep {formatPrice(liveTotal)} ready at delivery. Your
               order will be Cash on Delivery.

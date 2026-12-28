@@ -120,7 +120,7 @@ export function Footer() {
         </div>
 
         <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-[#E5E7EB] pt-5 text-xs text-[#6B7280] sm:flex-row">
-          <p>© {new Date().getFullYear()} {appConfig.companyLegalName}. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} {appConfig.companyLegalName.replace(/\.+$/, "")}. All rights reserved.</p>
           <p>GSTIN: {appConfig.gstNumber}</p>
         </div>
       </div>

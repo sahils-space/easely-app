@@ -15,7 +15,7 @@ export async function generateMetadata({
   const { products } = await fetchServerCatalog();
   const count = products.filter((p) => p.isActive && p.categorySlug === slug).length;
   const name = cat?.name ?? slug;
-  const title = `${name} Online in Jammu & Kashmir | ${appConfig.appName}`;
+  const title = `${name} Online in Jammu & Kashmir`;
   const description = `Shop ${count} ${name} products on ${appConfig.appName}. Fast dispatch across Jammu & Kashmir & pan-India with Cash on Delivery and UPI.`;
 
   return {

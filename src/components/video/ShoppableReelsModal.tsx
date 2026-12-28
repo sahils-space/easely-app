@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   BadgeCheck,
@@ -39,10 +39,15 @@ export function ShoppableReelsModal({
 
   const current = videos[index] ?? videos[0];
 
-  useEffect(() => {
-    if (!current) return;
+  const goTo = useCallback((nextIdx: number) => {
+    const clamped = Math.max(0, Math.min(videos.length - 1, nextIdx));
+    setIndex(clamped);
     setProgress(0);
     setIsPaused(false);
+  }, [videos.length]);
+
+  useEffect(() => {
+    if (!current) return;
     if (!trackedViewsRef.current.has(current.id)) {
       trackedViewsRef.current.add(current.id);
       fetch(`/api/videos/${encodeURIComponent(current.id)}/track`, {
@@ -57,15 +62,15 @@ export function ShoppableReelsModal({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
       if (e.key === "ArrowDown" && index < videos.length - 1) {
-        setIndex((i) => i + 1);
+        goTo(index + 1);
       }
       if (e.key === "ArrowUp" && index > 0) {
-        setIndex((i) => i - 1);
+        goTo(index - 1);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [index, videos.length, onClose]);
+  }, [index, videos.length, onClose, goTo]);
 
   if (!current) return null;
 
@@ -110,8 +115,8 @@ export function ShoppableReelsModal({
         if (touchStartYRef.current === null) return;
         const dy = (e.changedTouches[0]?.clientY ?? 0) - touchStartYRef.current;
         touchStartYRef.current = null;
-        if (dy < -60 && index < videos.length - 1) setIndex((i) => i + 1);
-        if (dy > 60 && index > 0) setIndex((i) => i - 1);
+        if (dy < -60 && index < videos.length - 1) goTo(index + 1);
+        if (dy > 60 && index > 0) goTo(index - 1);
       }}
     >
       {/* Top Close & Navigation */}
@@ -129,7 +134,7 @@ export function ShoppableReelsModal({
           <button
             type="button"
             disabled={index === 0}
-            onClick={() => setIndex((i) => Math.max(0, i - 1))}
+            onClick={() => goTo(index - 1)}
             aria-label="Previous video"
             className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md disabled:opacity-30 hover:bg-white/25"
           >
@@ -138,7 +143,7 @@ export function ShoppableReelsModal({
           <button
             type="button"
             disabled={index === videos.length - 1}
-            onClick={() => setIndex((i) => Math.min(videos.length - 1, i + 1))}
+            onClick={() => goTo(index + 1)}
             aria-label="Next video"
             className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md disabled:opacity-30 hover:bg-white/25"
           >

@@ -19,10 +19,10 @@ type TimeRange = "today" | "7d" | "30d" | "all";
 export function AnalyticsTab() {
   const { orders, payoutLedger, sellers } = useStore();
   const [range, setRange] = useState<TimeRange>("all");
+  const [nowMs] = useState(() => Date.now());
 
   const filteredOrders = useMemo(() => {
-    const now = Date.now();
-    const startOfToday = new Date();
+    const startOfToday = new Date(nowMs);
     startOfToday.setHours(0, 0, 0, 0);
 
     return orders.filter((o) => {
@@ -31,10 +31,10 @@ export function AnalyticsTab() {
       const ts = new Date(o.createdAt).getTime();
       if (Number.isNaN(ts)) return false;
       if (range === "today") return ts >= startOfToday.getTime();
-      if (range === "7d") return ts >= now - 7 * 24 * 60 * 60 * 1000;
-      return ts >= now - 30 * 24 * 60 * 60 * 1000;
+      if (range === "7d") return ts >= nowMs - 7 * 24 * 60 * 60 * 1000;
+      return ts >= nowMs - 30 * 24 * 60 * 60 * 1000;
     });
-  }, [orders, range]);
+  }, [orders, range, nowMs]);
 
   const metrics = useMemo(() => {
     const orderIds = new Set(filteredOrders.map((o) => o.id));

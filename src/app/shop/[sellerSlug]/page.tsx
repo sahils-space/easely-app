@@ -30,7 +30,7 @@ export async function generateMetadata({
     .slice(0, 3)
     .join(", ");
   const verifiedBadge = seller.isOfficialVerified ? "Official Verified Store on Easely • " : "";
-  const title = `${seller.storeName} — Official Verified Store on ${appConfig.appName}`;
+  const title = `${seller.storeName} — Official Verified Store`;
   const description = `${verifiedBadge}${storeProducts.length} products${categoriesSummary ? ` across ${categoriesSummary}` : ""} • ${seller.bio || `Shop directly from ${seller.storeName} on ${appConfig.appName}.`}`;
   const rawImage = seller.bannerUrl || seller.logoUrl || "";
   const firstProductImage =

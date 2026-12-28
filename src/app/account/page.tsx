@@ -133,7 +133,7 @@ export default function AccountPage() {
     try {
       const saved = localStorage.getItem("easely_theme_v1");
       if (saved === "dark" || saved === "system" || saved === "light") {
-        setThemeMode(saved);
+        queueMicrotask(() => setThemeMode(saved));
       }
     } catch {
       // ignore
@@ -238,7 +238,7 @@ export default function AccountPage() {
     .toUpperCase()}50`;
 
   const handleShareReferral = () => {
-    const text = `Shop on ${appConfig.appName} for 15-min essentials & books! Use code ${referralCode}`;
+    const text = `Shop on ${appConfig.appName} — Your Everyday Marketplace. Use code ${referralCode}`;
     navigator.clipboard?.writeText(text).catch(() => undefined);
     setSharedCopied(true);
     setTimeout(() => setSharedCopied(false), 2000);

@@ -35,7 +35,6 @@ export default function OrderTrackingPage() {
 
   useEffect(() => {
     if (!isNewlyPlaced) return;
-    setShowConfetti(true);
     const t = setTimeout(() => setShowConfetti(false), 2200);
     return () => clearTimeout(t);
   }, [isNewlyPlaced]);

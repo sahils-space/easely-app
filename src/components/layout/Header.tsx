@@ -68,7 +68,8 @@ export function Header() {
       SpeechRecognition?: unknown;
       webkitSpeechRecognition?: unknown;
     };
-    setVoiceSupported(Boolean(w.SpeechRecognition || w.webkitSpeechRecognition));
+    const supported = Boolean(w.SpeechRecognition || w.webkitSpeechRecognition);
+    queueMicrotask(() => setVoiceSupported(supported));
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
@@ -294,7 +295,7 @@ export function Header() {
                 onFocus={() => setIsFocused(true)}
                 onBlur={() => setTimeout(() => setIsFocused(false), 180)}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search books, electronics, essentials on Easely..."
+                placeholder="Search books, electronics & more..."
                 className="h-11 w-full rounded-xl bg-white pl-10 pr-20 text-sm font-medium text-[#111827] placeholder-[#6B7280] shadow-xs focus:outline-none focus:ring-2 focus:ring-[#00B14F]"
               />
               <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
