@@ -8,7 +8,9 @@ import { isFlashSaleActiveNow, mapRowToFlashSale } from "@/lib/flashSales";
 import { sendPushNotification } from "@/lib/webPush";
 import {
   adjustProductStockServer,
+  ensurePayoutLedgerRecord,
   sendOrderConfirmationEmails,
+  sendPayoutNotificationEmails,
 } from "@/lib/orderFinalizer";
 
 export const dynamic = "force-dynamic";
@@ -317,14 +319,17 @@ export async function POST(req: NextRequest) {
         created_at: p.createdAt,
       }));
 
-      await sbFetch(env.url, env.serviceKey, "payout_ledger?on_conflict=id", {
+      const payRes = await sbFetch(env.url, env.serviceKey, "payout_ledger?on_conflict=id", {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates" },
         body: JSON.stringify(dbPayouts),
       });
+      if (!payRes.ok) {
+        console.error("[PAYOUT_LEDGER_ERROR]", await payRes.text());
+      }
     }
 
-    // For COD orders, trigger server-side dual email notifications immediately (never relies on browser!)
+    // For COD orders, trigger server-side dual order emails AND separate payout emails immediately
     if (!isPendingPrepaid && isCodOrder) {
       const emailPayloadOrders = dbOrders.map((row) => ({
         id: row.id,
@@ -344,6 +349,16 @@ export async function POST(req: NextRequest) {
         orders: emailPayloadOrders,
         payouts,
       });
+      for (const row of dbOrders) {
+        const payoutRec = await ensurePayoutLedgerRecord(row);
+        if (payoutRec) {
+          await sendPayoutNotificationEmails({
+            payout: payoutRec,
+            paymentMethod: row.payment_method,
+            paymentStatus: row.payment_status,
+          });
+        }
+      }
       if (emailOut.results.some((r) => r.sent)) {
         await sbFetch(
           env.url,

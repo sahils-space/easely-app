@@ -471,6 +471,204 @@ export async function sendOrderConfirmationEmails(params: {
   return { ok: results.some((r) => r.sent), results };
 }
 
+export interface ServerPayoutRecord {
+  id: string;
+  orderId: string;
+  sellerId: string;
+  sellerName: string;
+  grossAmount: number;
+  commissionPct: number;
+  platformCommission: number;
+  deliveryFee: number;
+  netSellerPayout: number;
+  status: string;
+  createdAt: string;
+}
+
+export async function ensurePayoutLedgerRecord(
+  orderRow: Record<string, unknown>
+): Promise<ServerPayoutRecord | null> {
+  const env = getSupabaseEnv();
+  if (!env) return null;
+
+  const orderId = String(orderRow.id ?? "");
+  if (!orderId) return null;
+
+  // Check if a payout_ledger row already exists for this order
+  const existingRes = await sbFetch(
+    env.url,
+    env.serviceKey,
+    `payout_ledger?order_id=eq.${encodeURIComponent(orderId)}&select=*`
+  ).catch(() => null);
+  if (existingRes && existingRes.ok) {
+    const existingRows = (await existingRes.json()) as Array<Record<string, unknown>>;
+    if (existingRows[0]) {
+      const p = existingRows[0];
+      return {
+        id: String(p.id),
+        orderId: String(p.order_id),
+        sellerId: String(p.seller_id),
+        sellerName: String(p.seller_name ?? "Marketplace Seller"),
+        grossAmount: Number(p.gross_amount ?? 0),
+        commissionPct: Number(p.commission_pct ?? 0),
+        platformCommission: Number(p.platform_commission ?? 0),
+        deliveryFee: Number(p.delivery_fee ?? 0),
+        netSellerPayout: Number(p.net_seller_payout ?? 0),
+        status: String(p.status ?? "Pending"),
+        createdAt: String(p.created_at ?? new Date().toISOString()),
+      };
+    }
+  }
+
+  // Fallback: create a fresh payout_ledger record directly on the server so no order ever lacks one
+  const items = Array.isArray(orderRow.items)
+    ? (orderRow.items as Array<{ sellerId?: string; price: number; quantity: number }>)
+    : [];
+  const addr = (orderRow.address ?? {}) as Record<string, unknown>;
+  const sellerId =
+    (typeof addr._sellerId === "string" && addr._sellerId) ||
+    items[0]?.sellerId ||
+    "seller-default";
+  const grossAmount = Math.max(
+    0,
+    Number(orderRow.subtotal ?? 0) - Number(orderRow.coupon_discount ?? 0)
+  );
+  let sellerName = "Marketplace Seller";
+  let commissionPct = 10;
+  let deliveryFee = appConfig.shippingFeePerOrder;
+
+  const sRes = await sbFetch(
+    env.url,
+    env.serviceKey,
+    `sellers?id=eq.${encodeURIComponent(sellerId)}&select=id,store_name,custom_commission_pct,custom_shipping_fee`
+  ).catch(() => null);
+  if (sRes && sRes.ok) {
+    const sRows = (await sRes.json()) as Array<{
+      store_name?: string;
+      custom_commission_pct?: number | null;
+      custom_shipping_fee?: number | null;
+    }>;
+    if (sRows[0]) {
+      sellerName = sRows[0].store_name || sellerName;
+      if (typeof sRows[0].custom_commission_pct === "number") {
+        commissionPct = sRows[0].custom_commission_pct;
+      }
+      if (typeof sRows[0].custom_shipping_fee === "number") {
+        deliveryFee = sRows[0].custom_shipping_fee;
+      }
+    }
+  }
+
+  const platformCommission = Math.round((grossAmount * commissionPct) / 100);
+  const netSellerPayout = Math.max(0, grossAmount - platformCommission - deliveryFee);
+  const record: ServerPayoutRecord = {
+    id: `PAY-${orderId.replace(/[^A-Z0-9]/gi, "")}`,
+    orderId,
+    sellerId,
+    sellerName,
+    grossAmount,
+    commissionPct,
+    platformCommission,
+    deliveryFee,
+    netSellerPayout,
+    status: "Pending",
+    createdAt: new Date().toISOString(),
+  };
+
+  const insRes = await sbFetch(env.url, env.serviceKey, "payout_ledger?on_conflict=id", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates" },
+    body: JSON.stringify([
+      {
+        id: record.id,
+        order_id: record.orderId,
+        seller_id: record.sellerId,
+        seller_name: record.sellerName,
+        gross_amount: record.grossAmount,
+        commission_pct: record.commissionPct,
+        platform_commission: record.platformCommission,
+        delivery_fee: record.deliveryFee,
+        net_seller_payout: record.netSellerPayout,
+        status: record.status,
+        created_at: record.createdAt,
+      },
+    ]),
+  });
+  if (!insRes.ok) {
+    console.error("[PAYOUT_LEDGER_ERROR] Failed to create server payout row", await insRes.text());
+    return null;
+  }
+  return record;
+}
+
+export async function sendPayoutNotificationEmails(params: {
+  payout: ServerPayoutRecord;
+  paymentMethod: string;
+  paymentStatus: string;
+}): Promise<void> {
+  const { payout, paymentMethod, paymentStatus } = params;
+  const env = getSupabaseEnv();
+  let sellerEmail = "";
+  if (env && payout.sellerId) {
+    const sRes = await sbFetch(
+      env.url,
+      env.serviceKey,
+      `sellers?id=eq.${encodeURIComponent(payout.sellerId)}&select=email,order_notification_email`
+    ).catch(() => null);
+    if (sRes && sRes.ok) {
+      const sRows = (await sRes.json()) as Array<{
+        email?: string;
+        order_notification_email?: string;
+      }>;
+      sellerEmail = (sRows[0]?.order_notification_email || sRows[0]?.email || "").trim();
+    }
+  }
+
+  const lines = [
+    `Order ID: ${payout.orderId}`,
+    `Ledger ID: ${payout.id}`,
+    `Store: ${payout.sellerName}`,
+    `Payment: ${paymentMethod} (${paymentStatus})`,
+    `Gross Amount: ${formatPrice(payout.grossAmount)}`,
+    `Platform Commission (${payout.commissionPct}%): -${formatPrice(payout.platformCommission)}`,
+    `Shipping Deduction: -${formatPrice(payout.deliveryFee)}`,
+    `Net Seller Payout: ${formatPrice(payout.netSellerPayout)}`,
+    `Settlement Status: ${payout.status}`,
+  ];
+  const text = lines.join("\n");
+  const html = `
+    <h2>Payout Ledger Added — ${payout.orderId}</h2>
+    <p><strong>Ledger ID:</strong> ${payout.id} • <strong>Store:</strong> ${payout.sellerName}</p>
+    <p><strong>Payment:</strong> ${paymentMethod} (${paymentStatus})</p>
+    <hr />
+    <p>
+      <strong>Gross Amount:</strong> ${formatPrice(payout.grossAmount)}<br />
+      <strong>Platform Commission (${payout.commissionPct}%):</strong> −${formatPrice(payout.platformCommission)}<br />
+      <strong>Shipping Deduction:</strong> −${formatPrice(payout.deliveryFee)}<br />
+      <strong>Net Seller Payout:</strong> ${formatPrice(payout.netSellerPayout)}
+    </p>
+    <p><strong>Status:</strong> ${payout.status}</p>
+    <p style="color:#6B7280;font-size:12px;margin-top:16px;">${appConfig.appName} — ${appConfig.tagline}</p>
+  `;
+
+  if (sellerEmail) {
+    await sendEmailMessage({
+      to: sellerEmail,
+      subject: `[${appConfig.appName}] Payout Added: ${payout.orderId} — Net ${formatPrice(payout.netSellerPayout)} (${payout.status})`,
+      html,
+      text,
+    });
+  }
+
+  const ownerEmail = getOwnerNotificationEmail();
+  await sendEmailMessage({
+    to: ownerEmail,
+    subject: `[${appConfig.appName}] Payout Ledger Record: ${payout.orderId} — ${payout.sellerName} (Net ${formatPrice(payout.netSellerPayout)})`,
+    html,
+    text,
+  });
+}
+
 export async function finalizePrepaidOrder(params: {
   gatewayOrderId?: string;
   gatewayPaymentId?: string;
@@ -661,6 +859,18 @@ export async function finalizePrepaidOrder(params: {
       .filter((r) => !r.sent && r.error)
       .map((r) => `${r.role}: ${r.error}`)
       .join("; ");
+
+    // Ensure every order has its own payout_ledger row and send separate payout notification emails
+    for (const row of rows) {
+      const payoutRec = await ensurePayoutLedgerRecord(row);
+      if (payoutRec) {
+        await sendPayoutNotificationEmails({
+          payout: payoutRec,
+          paymentMethod: String(row.payment_method ?? "UPI"),
+          paymentStatus: "Paid",
+        });
+      }
+    }
 
     await sbFetch(
       env.url,
