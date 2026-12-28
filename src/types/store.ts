@@ -363,6 +363,28 @@ export interface PlatformSettings {
   showOfficialStores: boolean;
   groceriesEnabled?: boolean;
   codRules?: CodRules;
+  autoApproveVerifiedVideos?: boolean;
+}
+
+export type VideoSourceType = "upload" | "youtube_shorts" | "direct_url";
+export type VideoAdStatus = "pending" | "approved" | "rejected" | "paused";
+
+export interface VideoAd {
+  id: string;
+  sellerId: string;
+  sellerSlug: string;
+  sellerName: string;
+  sellerVerified?: boolean;
+  title: string;
+  videoUrl: string;
+  thumbnailUrl?: string;
+  sourceType: VideoSourceType;
+  linkedProductIds: string[];
+  status: VideoAdStatus;
+  isFeatured: boolean;
+  views: number;
+  productClicks: number;
+  createdAt: string;
 }
 
 export interface StoreSnapshot {

@@ -17,9 +17,11 @@ import {
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { ProductCard } from "@/components/product/ProductCard";
+import { ShopByVideoRail } from "@/components/video/ShopByVideoRail";
 import {
   buildGenericSellerWindows,
   findSellerBySlug,
+  getSellerSlug,
   isEducationalStore,
   JK_STUDY_HUB_WINDOWS,
 } from "@/lib/shopWindows";
@@ -406,8 +408,16 @@ export default function SellerBrandShopPage() {
             ))}
           </div>
         )}
+        <div className="mb-6">
+          <ShopByVideoRail
+            title="Store Video Reels"
+            subtitle={`Watch ${seller.storeName} product reels & shop directly`}
+            sellerSlug={getSellerSlug(seller, sellers)}
+          />
+        </div>
+
         {pinnedProducts.length > 0 && activeWindow.id === "all" && searchQuery.trim() === "" && (
-          <section className="mb-8 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5">
+        <section className="mb-8 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5">
             <div className="mb-4 flex items-center justify-between border-b border-[#F3F4F6] pb-3">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-amber-500" />

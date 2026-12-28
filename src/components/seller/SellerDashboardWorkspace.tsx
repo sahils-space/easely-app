@@ -16,6 +16,7 @@ import {
   Tag,
   Trash2,
   UploadCloud,
+  Video,
   Wallet,
   X,
 } from "lucide-react";
@@ -33,12 +34,14 @@ import { AdvancedProductUploader } from "@/components/seller/AdvancedProductUplo
 import { BulkCatalogUpload } from "@/components/seller/BulkCatalogUpload";
 import { SellerSettingsTab } from "@/components/seller/SellerSettingsTab";
 import { SellerCouponsTab } from "@/components/seller/SellerCouponsTab";
+import { SellerVideosTab } from "@/components/seller/SellerVideosTab";
 
 type SellerTab =
   | "overview"
   | "products"
   | "add-product"
   | "upload"
+  | "videos"
   | "orders"
   | "payouts"
   | "coupons"
@@ -288,6 +291,7 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
                   icon: Sparkles,
                 },
                 { id: "upload", label: "Bulk CSV / Batch", icon: UploadCloud },
+                { id: "videos", label: "Video Ads / Reels", icon: Video },
                 { id: "orders", label: `Orders (${myOrders.length})`, icon: Package },
                 {
                   id: "payouts",
@@ -1125,6 +1129,9 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
             </div>
           )}
 
+          {activeTab === "videos" && (
+            <SellerVideosTab seller={seller} myProducts={myProducts} />
+          )}
           {activeTab === "coupons" && <SellerCouponsTab seller={seller} />}
           {activeTab === "settings" && <SellerSettingsTab seller={seller} />}
         </div>

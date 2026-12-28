@@ -15,6 +15,7 @@ import {
   Sliders,
   Store,
   Tag,
+  Video,
   Wallet,
 } from "lucide-react";
 import { appConfig } from "@/config/appConfig";
@@ -30,6 +31,7 @@ import { CatalogTab } from "@/components/admin/CatalogTab";
 import { ZonesTab } from "@/components/admin/ZonesTab";
 import { CouponsBannersTab } from "@/components/admin/CouponsBannersTab";
 import { CustomizationSettingsTab } from "@/components/admin/CustomizationSettingsTab";
+import { VideoAdsTab } from "@/components/admin/VideoAdsTab";
 
 type AdminTab =
   | "overview"
@@ -42,6 +44,7 @@ type AdminTab =
   | "catalog"
   | "zones"
   | "marketing"
+  | "videos"
   | "customization";
 
 export default function AdminPage() {
@@ -207,6 +210,7 @@ export default function AdminPage() {
     { id: "catalog", label: "Catalog", icon: Box },
     { id: "zones", label: "Zones", icon: MapPin },
     { id: "marketing", label: "Coupons & Banners", icon: Tag },
+    { id: "videos", label: "Video Ads", icon: Video },
     { id: "customization", label: "Customization & Settings", icon: Sliders },
   ];
 
@@ -296,6 +300,7 @@ export default function AdminPage() {
       {activeTab === "catalog" && <CatalogTab />}
       {activeTab === "zones" && <ZonesTab />}
       {activeTab === "marketing" && <CouponsBannersTab />}
+      {activeTab === "videos" && <VideoAdsTab />}
       {activeTab === "customization" && <CustomizationSettingsTab />}
     </div>
   );

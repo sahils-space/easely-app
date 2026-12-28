@@ -39,6 +39,7 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
   showOfficialStores: true,
   groceriesEnabled: false,
   codRules: DEFAULT_COD_RULES,
+  autoApproveVerifiedVideos: true,
 };
 
 export function loadPlatformSettings(): PlatformSettings {

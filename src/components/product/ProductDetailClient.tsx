@@ -28,6 +28,7 @@ import { appConfig, formatPrice } from "@/config/appConfig";
 import { useStore } from "@/context/StoreContext";
 import { getSellerSlug } from "@/lib/shopWindows";
 import { ProductRail } from "@/components/home/ProductRail";
+import { ShopByVideoRail } from "@/components/video/ShopByVideoRail";
 import { ReportReason } from "@/types/store";
 
 export function ProductDetailClient({ slug }: { slug: string }) {
@@ -772,6 +773,12 @@ export function ProductDetailClient({ slug }: { slug: string }) {
 
       {/* Endless Discovery Below */}
       <div className="space-y-8 border-t border-[#E5E7EB] pt-6">
+        <ShopByVideoRail
+          title="Watch Product Video"
+          subtitle={`See ${product.title} in action`}
+          productId={product.id}
+        />
+
         <ProductRail
           title="Related Products"
           subtitle={`More in ${category?.name ?? product.subcategory}`}

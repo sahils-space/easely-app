@@ -19,6 +19,7 @@ import { CategoryStrip } from "@/components/home/CategoryStrip";
 import { HeroCarousel } from "@/components/home/HeroCarousel";
 import { FlashSaleStrip } from "@/components/home/FlashSaleStrip";
 import { ProductRail } from "@/components/home/ProductRail";
+import { ShopByVideoRail } from "@/components/video/ShopByVideoRail";
 
 export default function HomePage() {
   const {
@@ -233,6 +234,8 @@ export default function HomePage() {
       ) : (
         <>
           {platformSettings.showFlashDeals && <FlashSaleStrip />}
+
+          <ShopByVideoRail />
 
           <ProductRail
             title="Trending Now"
