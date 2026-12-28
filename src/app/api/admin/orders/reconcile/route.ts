@@ -116,8 +116,8 @@ export async function POST(req: NextRequest) {
     }
 
     // action === "sync_payment"
-    const keyId = process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
-    const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim() || "";
+    const keyId = (process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "").trim();
+    const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
     if (!keyId || !keySecret) {
       return NextResponse.json(
         {
