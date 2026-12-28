@@ -189,7 +189,11 @@ export async function GET() {
               !rid.startsWith("CFG-") &&
               !rid.startsWith("USR-") &&
               !rid.startsWith("NTF-") &&
-              !rid.startsWith("VID-")
+              !rid.startsWith("VID-") &&
+              !rid.startsWith("FLS-") &&
+              !rid.startsWith("QNA-") &&
+              !rid.startsWith("PSH-") &&
+              !rid.startsWith("BST-")
             );
           })
           .map((r) => ({

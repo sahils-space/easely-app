@@ -364,6 +364,51 @@ export interface PlatformSettings {
   groceriesEnabled?: boolean;
   codRules?: CodRules;
   autoApproveVerifiedVideos?: boolean;
+  boostPlans?: Array<{ days: number; fee: number }>;
+}
+
+export interface FlashSaleItem {
+  id: string;
+  productId: string;
+  flashPrice: number;
+  startTime: string;
+  endTime: string;
+  maxQuantity?: number | null;
+  soldCount: number;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface ProductQuestion {
+  id: string;
+  productId: string;
+  productTitle: string;
+  sellerId: string;
+  customerEmail: string;
+  customerName: string;
+  question: string;
+  answer?: string;
+  answeredBy?: string;
+  answeredAt?: string;
+  createdAt: string;
+}
+
+export type BoostStatus = "pending" | "live" | "rejected" | "expired";
+
+export interface FeaturedBoost {
+  id: string;
+  sellerId: string;
+  sellerName: string;
+  targetType: "product" | "video";
+  targetId: string;
+  targetTitle: string;
+  durationDays: number;
+  feeAmount: number;
+  paymentId?: string;
+  status: BoostStatus;
+  createdAt: string;
+  approvedAt?: string;
+  expiresAt?: string;
 }
 
 export type VideoSourceType = "upload" | "youtube_shorts" | "direct_url";

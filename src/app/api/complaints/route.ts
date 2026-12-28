@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { sendPushNotification } from "@/lib/webPush";
 import { ComplaintIssueType, ComplaintStatus, OrderComplaint } from "@/types/store";
 
 export const dynamic = "force-dynamic";
@@ -231,9 +232,17 @@ export async function PATCH(req: NextRequest) {
     }
 
     const rows = (await res.json()) as Array<Record<string, unknown>>;
+    const mapped = rows[0] ? mapRowToComplaint(rows[0]) : null;
+    if (mapped && body.reply && mapped.customerEmail) {
+      void sendPushNotification(mapped.customerEmail, {
+        title: `Update on Complaint ${mapped.id}`,
+        body: body.reply.trim().slice(0, 100),
+        url: "/account",
+      });
+    }
     return NextResponse.json({
       ok: true,
-      complaint: rows[0] ? mapRowToComplaint(rows[0]) : null,
+      complaint: mapped,
     });
   } catch {
     return NextResponse.json({ ok: false, error: "Invalid request" }, { status: 400 });

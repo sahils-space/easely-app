@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { appConfig } from "@/config/appConfig";
 import { triggerHaptic } from "@/lib/haptics";
 import { getStoredReferral } from "@/lib/referral";
+import { getActiveFlashSaleForProduct } from "@/lib/flashSales";
 import {
   calculateDeliveryFee,
   DeliveryFeeResult,
@@ -31,6 +32,7 @@ import {
   Coupon,
   CustomerProfile,
   DeliveryZone,
+  FlashSaleItem,
   HeroBanner,
   Order,
   OrderStatus,
@@ -100,6 +102,9 @@ interface StoreContextValue {
   recordRecentlyViewed: (productId: string) => void;
   notifyCounts: Record<string, number>;
   subscribedNotifyIds: string[];
+  flashSales: FlashSaleItem[];
+  refreshFlashSales: () => void;
+  getEffectivePrice: (productId: string, basePrice: number) => number;
   requestBackInStockNotify: (
     productId: string
   ) => Promise<{ ok: boolean; message: string }>;
@@ -254,7 +259,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(null);
   const [notifyCounts, setNotifyCounts] = useState<Record<string, number>>({});
   const [subscribedNotifyIds, setSubscribedNotifyIds] = useState<string[]>([]);
+  const [flashSales, setFlashSales] = useState<FlashSaleItem[]>([]);
   const syncedUserEmailRef = React.useRef<string>("");
+
+  const refreshFlashSales = useCallback(() => {
+    fetch("/api/flash-sales", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { ok?: boolean; flashSales?: FlashSaleItem[] }) => {
+        if (d?.ok && Array.isArray(d.flashSales)) {
+          setFlashSales(d.flashSales);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    refreshFlashSales();
+  }, [refreshFlashSales]);
+
+  const getEffectivePrice = useCallback(
+    (productId: string, basePrice: number) => {
+      const activeSale = getActiveFlashSaleForProduct(productId, flashSales);
+      if (activeSale && activeSale.flashPrice < basePrice) {
+        return activeSale.flashPrice;
+      }
+      return basePrice;
+    },
+    [flashSales]
+  );
   const [isHydrated, setIsHydrated] = useState(false);
   const [isCartOpen, setCartOpen] = useState(false);
   const [isLocationModalOpen, setLocationModalOpen] = useState(false);
@@ -473,9 +505,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const product = visibleProducts.find((p) => p.id === item.productId);
       const variant = product?.variants.find((v) => v.id === item.variantId);
       if (!product || !variant) continue;
+      const effectivePrice = getEffectivePrice(product.id, variant.price);
       itemCount += item.quantity;
       mrpTotal += Math.max(variant.mrp, variant.price) * item.quantity;
-      subtotal += variant.price * item.quantity;
+      subtotal += effectivePrice * item.quantity;
     }
 
     const productDiscount = Math.max(0, mrpTotal - subtotal);
@@ -569,6 +602,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [
     cart,
     visibleProducts,
+    getEffectivePrice,
     appliedCoupon,
     platformSettings.defaultDeliveryFee,
     platformSettings.freeDeliveryAbove,
@@ -2066,6 +2100,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         recordRecentlyViewed,
         notifyCounts,
         subscribedNotifyIds,
+        flashSales,
+        refreshFlashSales,
+        getEffectivePrice,
         requestBackInStockNotify,
         recordSearch,
         loginCustomer,

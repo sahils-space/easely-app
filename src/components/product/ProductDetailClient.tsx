@@ -29,6 +29,7 @@ import { useStore } from "@/context/StoreContext";
 import { getSellerSlug } from "@/lib/shopWindows";
 import { ProductRail } from "@/components/home/ProductRail";
 import { ShopByVideoRail } from "@/components/video/ShopByVideoRail";
+import { ProductQnaSection } from "@/components/product/ProductQnaSection";
 import { ReportReason } from "@/types/store";
 
 export function ProductDetailClient({ slug }: { slug: string }) {
@@ -770,6 +771,8 @@ export function ProductDetailClient({ slug }: { slug: string }) {
           </div>
         </div>
       </div>
+
+      <ProductQnaSection product={product} />
 
       {/* Endless Discovery Below */}
       <div className="space-y-8 border-t border-[#E5E7EB] pt-6">

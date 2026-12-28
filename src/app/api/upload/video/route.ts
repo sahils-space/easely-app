@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { mkdir, writeFile } from "fs/promises";
-import path from "path";
+import { uploadVideoBuffer } from "@/lib/videoStorage";
 
 export const dynamic = "force-dynamic";
 
@@ -40,58 +39,16 @@ export async function POST(req: NextRequest) {
     const filename = `reel-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     const bytes = Buffer.from(await file.arrayBuffer());
 
-    const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-    if (sbUrl && serviceKey) {
-      try {
-        // Ensure public bucket exists (ignore 409 already exists)
-        await fetch(`${sbUrl}/storage/v1/bucket`, {
-          method: "POST",
-          headers: {
-            apikey: serviceKey,
-            Authorization: `Bearer ${serviceKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            id: "video-ads",
-            name: "video-ads",
-            public: true,
-          }),
-        }).catch(() => undefined);
-
-        const uploadRes = await fetch(
-          `${sbUrl}/storage/v1/object/video-ads/${filename}`,
-          {
-            method: "POST",
-            headers: {
-              apikey: serviceKey,
-              Authorization: `Bearer ${serviceKey}`,
-              "Content-Type": file.type,
-              "x-upsert": "true",
-            },
-            body: bytes,
-          }
-        );
-
-        if (uploadRes.ok) {
-          return NextResponse.json({
-            ok: true,
-            videoUrl: `${sbUrl}/storage/v1/object/public/video-ads/${filename}`,
-          });
-        }
-      } catch {
-        // Fall back to local public/uploads/videos below
-      }
-    }
-
-    const uploadDir = path.join(process.cwd(), "public", "uploads", "videos");
-    await mkdir(uploadDir, { recursive: true });
-    await writeFile(path.join(uploadDir, filename), bytes);
+    const result = await uploadVideoBuffer({
+      bytes,
+      filename,
+      mimeType: file.type,
+    });
 
     return NextResponse.json({
       ok: true,
-      videoUrl: `/uploads/videos/${filename}`,
+      videoUrl: result.videoUrl,
+      provider: result.provider,
     });
   } catch {
     return NextResponse.json(

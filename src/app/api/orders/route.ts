@@ -4,6 +4,8 @@ import { calculateDeliveryFee, DeliveryType } from "@/lib/deliveryFee";
 import { evaluateCodEligibility } from "@/lib/codRules";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { sanitizeReferralCode } from "@/lib/referral";
+import { isFlashSaleActiveNow, mapRowToFlashSale } from "@/lib/flashSales";
+import { sendPushNotification } from "@/lib/webPush";
 
 export const dynamic = "force-dynamic";
 
@@ -156,13 +158,21 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Fetch authoritative platformSettings (delivery + COD rules) from Supabase
+    // Fetch authoritative platformSettings & active flash sales from Supabase
     let platformCfg: Partial<PlatformSettings> = {};
-    const cfgRes = await sbFetch(
-      env.url,
-      env.serviceKey,
-      "product_reports?id=eq.CFG-PLATFORM&select=notes"
-    );
+    const flashPriceMap = new Map<string, number>();
+    const [cfgRes, flsRes] = await Promise.all([
+      sbFetch(
+        env.url,
+        env.serviceKey,
+        "product_reports?id=eq.CFG-PLATFORM&select=notes"
+      ),
+      sbFetch(
+        env.url,
+        env.serviceKey,
+        "product_reports?id=like.FLS-*&select=*"
+      ),
+    ]);
     if (cfgRes.ok) {
       const cfgRows = (await cfgRes.json()) as Array<{ notes?: string }>;
       if (cfgRows[0]?.notes) {
@@ -173,12 +183,37 @@ export async function POST(req: NextRequest) {
         }
       }
     }
+    if (flsRes.ok) {
+      const flsRows = (await flsRes.json()) as Array<Record<string, unknown>>;
+      const nowMs = Date.now();
+      for (const row of flsRows) {
+        const sale = mapRowToFlashSale(row);
+        if (sale && isFlashSaleActiveNow(sale, nowMs)) {
+          flashPriceMap.set(sale.productId, sale.flashPrice);
+        }
+      }
+    }
 
-    const combinedAfterCoupon = orders.reduce(
+    const normalizedOrders = orders.map((o) => {
+      const updatedItems = o.items.map((item) => {
+        const fp = flashPriceMap.get(item.productId);
+        if (fp !== undefined && fp < item.price) {
+          return { ...item, price: fp };
+        }
+        return item;
+      });
+      const updatedSubtotal = updatedItems.reduce(
+        (sum, i) => sum + i.price * i.quantity,
+        0
+      );
+      return { ...o, items: updatedItems, subtotal: updatedSubtotal };
+    });
+
+    const combinedAfterCoupon = normalizedOrders.reduce(
       (sum, o) => sum + Math.max(0, Number(o.subtotal ?? 0) - Number(o.couponDiscount ?? 0)),
       0
     );
-    const combinedItemsWithDelivery = orders.flatMap((o) =>
+    const combinedItemsWithDelivery = normalizedOrders.flatMap((o) =>
       o.items.map((item) => ({
         deliveryType: deliveryTypeMap.get(item.productId) ?? ("standard" as DeliveryType),
         price: item.price,
@@ -210,7 +245,7 @@ export async function POST(req: NextRequest) {
     }
     const authoritativeCodFee = isCodOrder ? codCheck.handlingFee : 0;
 
-    const dbOrders = orders.map((o, idx) => {
+    const dbOrders = normalizedOrders.map((o, idx) => {
       const authoritativeFee = idx === 0 ? serverDelivery.fee : 0;
       const orderCodFee = idx === 0 ? authoritativeCodFee : 0;
       const authoritativeTotal = Math.max(
@@ -391,6 +426,21 @@ export async function PATCH(req: NextRequest) {
 
     if (!patchRes.ok) {
       return NextResponse.json({ ok: false, error: "Failed to update order" }, { status: 500 });
+    }
+
+    if (nextStatus === "Dispatched" || nextStatus === "Delivered") {
+      const custEmail =
+        typeof prevAddr._customerEmail === "string" ? prevAddr._customerEmail : "";
+      if (custEmail) {
+        void sendPushNotification(custEmail, {
+          title: `Order ${orderId} ${nextStatus}`,
+          body:
+            nextStatus === "Dispatched"
+              ? "Your order has been dispatched!"
+              : "Your Easely order has been delivered.",
+          url: `/orders/${orderId}`,
+        });
+      }
     }
 
     return NextResponse.json({ ok: true, status: nextStatus });

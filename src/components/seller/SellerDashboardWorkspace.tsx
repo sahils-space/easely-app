@@ -6,7 +6,9 @@ import {
   Box,
   CheckCircle2,
   Edit3,
+  HelpCircle,
   IndianRupee,
+  Megaphone,
   Package,
   Plus,
   Printer,
@@ -35,6 +37,8 @@ import { BulkCatalogUpload } from "@/components/seller/BulkCatalogUpload";
 import { SellerSettingsTab } from "@/components/seller/SellerSettingsTab";
 import { SellerCouponsTab } from "@/components/seller/SellerCouponsTab";
 import { SellerVideosTab } from "@/components/seller/SellerVideosTab";
+import { SellerQnaTab } from "@/components/seller/SellerQnaTab";
+import { SellerBoostTab } from "@/components/seller/SellerBoostTab";
 
 type SellerTab =
   | "overview"
@@ -42,6 +46,8 @@ type SellerTab =
   | "add-product"
   | "upload"
   | "videos"
+  | "qna"
+  | "boost"
   | "orders"
   | "payouts"
   | "coupons"
@@ -292,6 +298,8 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
                 },
                 { id: "upload", label: "Bulk CSV / Batch", icon: UploadCloud },
                 { id: "videos", label: "Video Ads / Reels", icon: Video },
+                { id: "qna", label: "Product Q&A", icon: HelpCircle },
+                { id: "boost", label: "Promote / Boost", icon: Megaphone },
                 { id: "orders", label: `Orders (${myOrders.length})`, icon: Package },
                 {
                   id: "payouts",
@@ -1131,6 +1139,10 @@ export function SellerDashboardWorkspace({ seller }: { seller: Seller }) {
 
           {activeTab === "videos" && (
             <SellerVideosTab seller={seller} myProducts={myProducts} />
+          )}
+          {activeTab === "qna" && <SellerQnaTab seller={seller} />}
+          {activeTab === "boost" && (
+            <SellerBoostTab seller={seller} myProducts={myProducts} />
           )}
           {activeTab === "coupons" && <SellerCouponsTab seller={seller} />}
           {activeTab === "settings" && <SellerSettingsTab seller={seller} />}

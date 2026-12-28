@@ -18,6 +18,7 @@ import { getSellerSlug } from "@/lib/shopWindows";
 import { CategoryStrip } from "@/components/home/CategoryStrip";
 import { HeroCarousel } from "@/components/home/HeroCarousel";
 import { FlashSaleStrip } from "@/components/home/FlashSaleStrip";
+import { FeaturedBoostsRail } from "@/components/home/FeaturedBoostsRail";
 import { ProductRail } from "@/components/home/ProductRail";
 import { ShopByVideoRail } from "@/components/video/ShopByVideoRail";
 
@@ -233,6 +234,8 @@ export default function HomePage() {
         </section>
       ) : (
         <>
+          <FeaturedBoostsRail />
+
           {platformSettings.showFlashDeals && <FlashSaleStrip />}
 
           <ShopByVideoRail />

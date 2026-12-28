@@ -51,6 +51,83 @@ export default function AccountPage() {
   const [cmpSubmitting, setCmpSubmitting] = useState(false);
   const [cmpFeedback, setCmpFeedback] = useState<string | null>(null);
   const [themeMode, setThemeMode] = useState<"light" | "dark" | "system">("light");
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushStatusMsg, setPushStatusMsg] = useState<string | null>(null);
+  const [pushLoading, setPushLoading] = useState(false);
+
+  useEffect(() => {
+    if (!customer.isLoggedIn || !customer.email) return;
+    fetch(`/api/push/subscribe?email=${encodeURIComponent(customer.email)}`, {
+      cache: "no-store",
+    })
+      .then((r) => r.json())
+      .then((d: { ok?: boolean; subscribed?: boolean }) => {
+        if (d.ok) setPushSubscribed(Boolean(d.subscribed));
+      })
+      .catch(() => undefined);
+  }, [customer.isLoggedIn, customer.email]);
+
+  const handleToggleOrderAlerts = async () => {
+    if (!customer.email) return;
+    setPushLoading(true);
+    setPushStatusMsg(null);
+    try {
+      if (pushSubscribed) {
+        await fetch(`/api/push/subscribe?email=${encodeURIComponent(customer.email)}`, {
+          method: "DELETE",
+        });
+        setPushSubscribed(false);
+        setPushStatusMsg("Order push alerts turned off.");
+        return;
+      }
+
+      if (typeof window === "undefined" || !("Notification" in window)) {
+        setPushStatusMsg("Browser push notifications are not supported here.");
+        return;
+      }
+
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        setPushStatusMsg("Notification permission was not granted.");
+        return;
+      }
+
+      const cfgRes = await fetch(
+        `/api/push/subscribe?email=${encodeURIComponent(customer.email)}`,
+        { cache: "no-store" }
+      );
+      const cfg = (await cfgRes.json()) as {
+        vapidConfigured?: boolean;
+        vapidPublicKey?: string | null;
+      };
+
+      let subPayload: unknown = { permission: perm, updatedAt: new Date().toISOString() };
+      if (cfg.vapidConfigured && cfg.vapidPublicKey && "serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: cfg.vapidPublicKey,
+        });
+        subPayload = sub.toJSON();
+      }
+
+      await fetch("/api/push/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: customer.email, subscription: subPayload }),
+      });
+      setPushSubscribed(true);
+      setPushStatusMsg(
+        cfg.vapidConfigured
+          ? "Order alerts enabled!"
+          : "Order alert preference saved (VAPID keys pending on server)."
+      );
+    } catch {
+      setPushStatusMsg("Could not update order alerts right now.");
+    } finally {
+      setPushLoading(false);
+    }
+  };
 
   useEffect(() => {
     try {
@@ -353,6 +430,31 @@ export default function AccountPage() {
                 </span>
                 <ChevronRight className="h-4 w-4 text-[#6B7280]" />
               </Link>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5">
+                <div className="min-w-0">
+                  <span className="inline-flex items-center gap-3 font-bold text-[#111827]">
+                    <Bell className="h-4 w-4 text-[#00B14F]" /> Enable Order Alerts
+                  </span>
+                  {pushStatusMsg && (
+                    <p className="mt-0.5 text-[11px] font-semibold text-[#00796B]">
+                      {pushStatusMsg}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={pushLoading}
+                  onClick={() => void handleToggleOrderAlerts()}
+                  className={`rounded-full px-3 py-1 text-[11px] font-extrabold transition ${
+                    pushSubscribed
+                      ? "bg-[#00B14F] text-white"
+                      : "border border-[#E5E7EB] bg-[#F7F8FA] text-[#111827]"
+                  }`}
+                >
+                  {pushLoading ? "Saving..." : pushSubscribed ? "Enabled ✓" : "Enable"}
+                </button>
+              </div>
 
               <button
                 type="button"

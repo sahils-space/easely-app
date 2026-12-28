@@ -27,6 +27,7 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
     customer,
     toggleWishlist,
     getSellerById,
+    getEffectivePrice,
     sellers,
   } = useStore();
   const seller = getSellerById(product.sellerId);
@@ -38,10 +39,13 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
   );
   const qty = cartItem?.quantity ?? 0;
 
-  const savings = Math.max(0, primaryVariant.mrp - primaryVariant.price);
+  const effectivePrice = getEffectivePrice(product.id, primaryVariant.price);
+  const isFlashSale = effectivePrice < primaryVariant.price;
+  const mrp = Math.max(primaryVariant.mrp, primaryVariant.price);
+  const savings = Math.max(0, mrp - effectivePrice);
   const discountPct =
-    primaryVariant.mrp > primaryVariant.price
-      ? Math.round((savings / primaryVariant.mrp) * 100)
+    mrp > effectivePrice
+      ? Math.round((savings / mrp) * 100)
       : 0;
 
   const isWishlisted = customer.wishlist.includes(product.id);
@@ -78,8 +82,12 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
           />
         </Link>
 
-        {/* Top-left Pink/Purple New or Discount Badge */}
-        {discountPct > 0 ? (
+        {/* Top-left Pink/Purple New, Flash or Discount Badge */}
+        {isFlashSale ? (
+          <span className="absolute left-2 top-2 rounded-full bg-[#FF9900] px-2 py-0.5 text-[10px] font-extrabold text-white shadow-xs">
+            ⚡ FLASH {discountPct}% OFF
+          </span>
+        ) : discountPct > 0 ? (
           <span className="absolute left-2 top-2 rounded-full bg-gradient-to-r from-[#EC4899] to-[#8B5CF6] px-2 py-0.5 text-[10px] font-extrabold text-white shadow-xs">
             ✦ {discountPct}% OFF
           </span>
@@ -215,11 +223,11 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
         <div className="mt-2.5 space-y-0.5">
           <div className="flex items-baseline gap-1.5">
             <span className="text-sm font-black text-[#111827] sm:text-base">
-              {formatPrice(primaryVariant.price)}
+              {formatPrice(effectivePrice)}
             </span>
-            {primaryVariant.mrp > primaryVariant.price && (
+            {mrp > effectivePrice && (
               <span className="text-[11px] text-[#6B7280] line-through">
-                {formatPrice(primaryVariant.mrp)}
+                {formatPrice(mrp)}
               </span>
             )}
           </div>

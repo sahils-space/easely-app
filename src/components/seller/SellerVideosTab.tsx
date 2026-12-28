@@ -265,8 +265,8 @@ export function SellerVideosTab({
               Video Ads / Shoppable Reels
             </h2>
             <p className="text-xs text-[#6B7280]">
-              Upload short 9:16 vertical product reels (MP4/WebM up to 25 MB, 60s) or
-              YouTube Shorts URLs and tag 1–3 products.
+              MP4 recommended (9:16 vertical, up to 25 MB / 60s for smooth 4G playback)
+              or paste a YouTube Shorts / Direct MP4 URL and tag 1–3 products.
             </p>
           </div>
           <div className="inline-flex rounded-xl border border-[#E5E7EB] bg-[#F7F8FA] p-1 text-xs font-extrabold">
